@@ -136,7 +136,11 @@ export const FOREIGN_DATA_ATTRS = [
    * layer, `data-rightbar-col` the right column, `data-side` the drag handles,
    * `data-dragging` the handle under the pointer's drag, and the
    * `*-collapsed` flag the frame's own state. Read, never written — the skin
-   * moves one attribute of its own and nothing else.
+   * moves one attribute of its own and nothing else. `data-side` is also
+   * carried by the Tooltip bubble (`role="tooltip"`) and by the two clip
+   * windows of an ongoing `StateDot` spinner; the floating-surface sheet
+   * keys on `[data-side][role='tooltip']` alone, so the spinner and the drag
+   * handles stay untouched.
    *
    * `data-sidebar-right-panel` is the same kind of anchor one package over:
    * the right column's board is painted by the panel that fills it, not by the
@@ -178,12 +182,6 @@ export const FOREIGN_DATA_ATTRS = [
    * written.
    */
   'data-shortcut-modal',
-  /**
-   * The conversation's width handle carries this (`ConversationRoot`); the
-   * floating-surface sheet excludes it so its border reaches only the tooltip
-   * bubbles among the `[data-side]` elements. Read, never written.
-   */
-  'data-width-handle',
   /**
    * The shell's file tree (`ui-sidebar-files`) tags its own structure, and the
    * reference feature decorates those rows instead of drawing its own tree:

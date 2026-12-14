@@ -29,11 +29,14 @@
  *   style, and no other element carries it; excluding the `preview`/`media`
  *   substrings leaves the sidebar's two cards alone — the preview-shaped
  *   variants paint their own backgrounds and must not grow this border;
- * - the Tooltip bubble is the one `[data-side]` element that is neither the
- *   layout's panel handle (`data-dragging`), the conversation's width handle
- *   (`data-width-handle`), nor one of the frame's own drag handles — those
- *   are the frame div's *direct* `[data-side]` children (the workbench rail
- *   rides them), and the bubble never is.
+ * - the Tooltip bubble is a `[data-side]` element that also carries
+ *   `role="tooltip"`. `data-side` alone is not enough to pick it out: the
+ *   layout's panel handles (`data-side="sidebar" | "rightbar"`), the
+ *   conversation's width handle (`data-side` + `data-width-handle`), and the
+ *   two clip windows of every ongoing `StateDot` spinner (`data-side="left" |
+ *   "right"`) carry it too — boxing the spinner's half-width clip windows
+ *   with this border and ink slices the session status ring beside every
+ *   sidebar row into misaligned arcs, so the role has to be part of the hook.
  *
  * If a harness build drops a hook, that surface simply loses the border and
  * keeps the host's own look — a style-only regression, never a broken
@@ -55,11 +58,10 @@ body[data-smkit-theme='one-dark-pro'] div[style*='dsh-hover-preview-fade']:not([
 /* The tooltip bubbles: the theme already paints the surface (tooltip-bg is
  * editorHoverWidget.background); the border is what separates it from an
  * anchor surface the same color, and the ink moves off the host's static
- * near-white onto the theme's own. The frame's drag handles are excluded by
- * position — a bubble sits deep inside the tree, a handle is the frame's own
- * child — because boxing a full-height grab strip is what drew two lines
- * down an otherwise clean seam. */
-body[data-smkit-theme='one-dark-pro'] [data-side]:not([data-width-handle]):not([data-dragging]):not(div:has(> [data-shell-overlay]) > *) {
+ * near-white onto the theme's own. The bubble is the `[data-side]` element
+ * that carries `role="tooltip"`; the drag handles and the StateDot spinner's
+ * clip windows share the attribute and must stay bare. */
+body[data-smkit-theme='one-dark-pro'] [data-side][role='tooltip'] {
   border: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-primary);
 }
