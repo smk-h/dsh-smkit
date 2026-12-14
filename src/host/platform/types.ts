@@ -212,10 +212,28 @@ export interface ResponseLike {
   on?(event: string, listener: () => void): unknown
 }
 
+/** One admission policy a newer DSH webserver resolves per route. */
+export type WebAuthPolicy = 'anonymous' | 'required' | 'deny'
+
+/** The request facts a route's `auth` selector reads (DSH `WebAuthRequest`). */
+export interface WebAuthRequestLike {
+  method?: string | undefined
+  url?: URL | string | undefined
+}
+
+/** Fixed policy or synchronous selector, as `webServer.register({ auth })` takes. */
+export type WebAuthRule = WebAuthPolicy | ((request: WebAuthRequestLike) => WebAuthPolicy)
+
 export interface RouteDefinition {
   kind: 'prefix'
   path: string
   handler(req: RequestLike, res: ResponseLike): Promise<void> | void
+  /**
+   * Route-level admission policy for newer DSH webservers (0.2.2-rc.2+), which
+   * authenticate routes themselves before invoking the handler. Older hosts
+   * ignore this field and rely on the plugin's own `admit` instead.
+   */
+  auth?: WebAuthRule
 }
 
 /** Structural slice of `ctx.webServer`. */

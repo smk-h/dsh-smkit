@@ -11,7 +11,7 @@
 - **命名**：服务器名取 1～32 位 `[A-Za-z0-9_-]`，与工具原始名拼成模型可见的 `mcp__<服务器名>__<工具名>`；不同工作区可声明同名服务器，规则见「四、命名规则」。
 - **与上游共存**：同一个 profile 若还装着 `dsh-mcp-manager`（本插件的前身），本插件的 MCP 部分**自动退避**：不注册 `mcp__*` 工具、不提供 `/mcp` 命令、不占用 `mcp` 语言命名空间、设置区不显示 MCP 页，MCP 全部交给上游；技能、主题、大纲、通知等功能照常。判据是 profile 的 `dsh.profile.bundles`——装了但没被加载不会触发退避，两个都加载时也只有一个在管 MCP。改动装配或语言命名空间后，用 [`test/cases/LV006-MCP上游共存退避.md`](../test/cases/LV006-MCP上游共存退避.md) 复验两种装配。
 - **运行时控制**：可重启或关闭单个服务器的连接，长连接断开后不必重启 dsh；「高级」里还可开启掉线自动重连，由插件自己发现并重建连接（见「三、掉线自动重连」）。
-- **接口准入**：插件自己的 HTTP 接口（`/smkit/api/*`）走 DSH 的准入判定——没有 DSH 会话 401，Host/Origin 不符 403，宿主没有 `connection` 服务时 503 而不是匿名放行；OAuth 回调页豁免会话校验（IdP 跳转不带 cookie），由回调自身校验 `state`。
+- **接口准入**：插件自己的 HTTP 接口（`/smkit/api/*`）走 DSH 的准入判定——没有 DSH 会话 401，Host/Origin 不符 403，宿主没有 `connection` 服务时 503 而不是匿名放行；OAuth 回调页豁免会话校验（IdP 跳转不带 cookie），由回调自身校验 `state`。DSH 0.2.2-rc.2 起准入改由 WebServer 按路由 `auth` 策略执行、`connection.requestRejection` 已移除：插件在路由上声明「受保护路径 required、OAuth 回调 anonymous」，检测到 `connection.admit` 时自己的旧围栏自动让位，宿主侧先认证再进处理器。
 
 ## 二、 工具暴露与调用
 

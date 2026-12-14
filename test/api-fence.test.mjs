@@ -14,7 +14,11 @@
  *   harness, an in-process caller), so it is not subject to the fence;
  * - the OAuth redirect is exempt from the session requirement — the IdP
  *   navigates the browser there without a DSH cookie, and the callback handler
- *   verifies the flow `state` itself.
+ *   verifies the flow `state` itself;
+ * - from DSH 0.2.2-rc.2 on, `requestRejection` is gone: the webserver owns
+ *   route admission (`auth`) and Connection answers `webserver/authorize`, so
+ *   the legacy fence stands down for a connection exposing `admit` and still
+ *   fails closed for one exposing neither.
  */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -53,8 +57,9 @@ function makeRes() {
  * service whose verdict the test chooses.
  *
  * @param options.verdict - what `requestRejection` answers; `'absent'` omits
- *   the service entirely, `undefined` admits the request.
- * @returns the mounted route handler.
+ *   the service entirely, `undefined` admits the request, `'new'` is a newer
+ *   connection exposing `admit` instead, `'broken'` exposes neither.
+ * @returns the mounted route handler and route definition.
  */
 function mount({ verdict } = {}) {
   const routes = []
@@ -65,7 +70,11 @@ function mount({ verdict } = {}) {
   }
   const connection = verdict === 'absent'
     ? undefined
-    : { requestRejection: () => verdict }
+    : verdict === 'new'
+      ? { admit: () => ({ rejection: 401 }) }
+      : verdict === 'broken'
+        ? {}
+        : { requestRejection: () => verdict }
   const ctx = {
     logger: { info() {}, warn() {}, error() {} },
     tools: {
@@ -89,7 +98,11 @@ function mount({ verdict } = {}) {
     effect: collect,
   }
   apply(ctx)
-  return { handler: routes[0]?.handler, dispose: () => { for (const fn of disposers.reverse()) fn() } }
+  return {
+    handler: routes[0]?.handler,
+    route: routes[0],
+    dispose: () => { for (const fn of disposers.reverse()) fn() },
+  }
 }
 
 /** Drive the route the way a webserver does. */
@@ -147,4 +160,28 @@ it('lets the OAuth redirect through, because the IdP navigates without a cookie'
   const res = await call(mounted.handler, '/smkit/callback/unknown-id')
   assert.equal(res.code, 200, 'the callback handler answers its own page')
   assert.match(res.body, /No MCP server config matches this callback/)
+})
+
+it('serves the API on a newer host whose webserver enforced route auth (0.2.2-rc.2+)', async (t) => {
+  const mounted = mount({ verdict: 'new' })
+  t.after(mounted.dispose)
+  const res = await call(mounted.handler, '/smkit/api/servers')
+  assert.equal(res.code, 200, 'the webserver admitted the request; the legacy fence must not answer 503')
+})
+
+it('still fails closed on a connection service with neither admission entry point', async (t) => {
+  const mounted = mount({ verdict: 'broken' })
+  t.after(mounted.dispose)
+  const res = await call(mounted.handler, '/smkit/api/servers')
+  assert.equal(res.code, 503)
+})
+
+it('declares a route auth policy for hosts that enforce it, with only the OAuth redirect anonymous', async (t) => {
+  const mounted = mount({ verdict: 'new' })
+  t.after(mounted.dispose)
+  const { auth } = mounted.route
+  assert.equal(typeof auth, 'function')
+  assert.equal(auth({ method: 'GET', url: new URL('http://localhost/smkit/callback/abc') }), 'anonymous')
+  assert.equal(auth({ method: 'GET', url: new URL('http://localhost/smkit/api/servers') }), 'required')
+  assert.equal(auth({ method: 'POST', url: new URL('http://localhost/smkit/callback/abc') }), 'required')
 })

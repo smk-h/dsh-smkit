@@ -14,7 +14,7 @@
 import { sendJson } from './util/http.js'
 import { LOG_PREFIX } from './constants.js'
 import { errorText, isRecord, toErrorMessage } from './util/text.js'
-import type { LoggerLike, RequestLike, ResponseLike, RouteDefinition } from './types.js'
+import type { LoggerLike, RequestLike, ResponseLike, RouteDefinition, WebAuthRule } from './types.js'
 
 /** Per-request facts computed once by the dispatcher. */
 export interface RequestFacts {
@@ -56,6 +56,12 @@ export interface PrefixRouteOptions {
    * working exactly as before.
    */
   admit?(req: RequestLike): 401 | 403 | 503 | undefined
+  /**
+   * Route-level admission policy for hosts whose webserver enforces `auth`
+   * itself (DSH 0.2.2-rc.2+); ignored by older hosts, which keep using
+   * {@link admit}.
+   */
+  auth?: WebAuthRule
 }
 
 /** `/servers/<id>` or `/servers/<id>/<action>`. */
@@ -82,6 +88,7 @@ export function createPrefixRoute(options: PrefixRouteOptions): RouteDefinition 
   return {
     kind: 'prefix',
     path: options.path,
+    ...(options.auth === undefined ? {} : { auth: options.auth }),
     async handler(req, res) {
       const url = new URL(String(req.url ?? '/'), 'http://localhost')
       const origin = originOf(req)

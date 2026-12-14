@@ -56,6 +56,29 @@ const FEATURES: HostFeature[] = [
   processMonitorFeature,
 ]
 
+/**
+ * Whether a request is the OAuth redirect the IdP opens without a DSH session.
+ *
+ * The path segments below the prefix are the server id; everything under
+ * `CALLBACK_PATH` is the callback's own (the callback verifies the flow
+ * `state`). Both the plugin's legacy fence and the newer webserver's route
+ * `auth` selector exempt exactly this GET path.
+ */
+function isOAuthCallback(method: string | undefined, rawUrl: URL | string | undefined): boolean {
+  if (method !== 'GET' || rawUrl === undefined) return false
+  let pathname: string
+  if (rawUrl instanceof URL) {
+    pathname = rawUrl.pathname
+  } else {
+    try {
+      pathname = new URL(rawUrl, 'http://localhost').pathname
+    } catch {
+      return false
+    }
+  }
+  return pathname.startsWith(`${CALLBACK_PATH}/`)
+}
+
 export function apply(ctx: PluginContext): void {
   // Collected here, filled by the features, consumed by the one route below.
   const handlers: ApiHandler[] = []
@@ -97,23 +120,42 @@ export function apply(ctx: PluginContext): void {
             // The OAuth redirect is exempt from the session requirement — the
             // IdP navigates the browser there without a DSH cookie — and the
             // callback handler verifies the flow `state` itself.
+            //
+            // DSH 0.2.2-rc.2 moved admission into the WebServer itself: routes
+            // declare an `auth` policy (below) and Connection answers
+            // `webserver/authorize`; `requestRejection` is gone. The plugin's
+            // own fence is therefore only for older hosts: when the connection
+            // service keeps `requestRejection` it runs as before, when it
+            // instead exposes `admit` the webserver has already admitted the
+            // request before this handler runs and the fence stands down.
             admit: (req) => {
               // No socket means the request never crossed a network boundary —
               // an in-process caller such as the unit harness. There is nothing
               // to authenticate there: that caller already runs inside the host.
               if ((req as { socket?: unknown }).socket === undefined) return undefined
-              const url = new URL(String(req.url ?? '/'), 'http://localhost')
-              if (req.method === 'GET' && url.pathname.startsWith(`${CALLBACK_PATH}/`)) return undefined
+              if (isOAuthCallback(req.method, req.url)) return undefined
               const connection = serviceOf(platform.services, 'connection') as
                 | {
                     requestRejection?: (request: {
                       headers: Record<string, string | string[] | undefined>
                     }) => 401 | 403 | undefined
+                    /** Newer hosts' admission entry point; signals that the
+                     * webserver owns route authentication. */
+                    admit?: (request: unknown) => unknown
                   }
                 | undefined
-              if (connection === undefined || typeof connection.requestRejection !== 'function') return 503
-              return connection.requestRejection({ headers: req.headers })
+              if (connection === undefined) return 503
+              if (typeof connection.requestRejection === 'function') {
+                return connection.requestRejection({ headers: req.headers })
+              }
+              if (typeof connection.admit === 'function') return undefined
+              return 503
             },
+            // Newer hosts authenticate the route before the handler runs:
+            // protected API paths keep the shell's `required` policy, and only
+            // the GET OAuth redirect is anonymous (source-checked by the
+            // shell's own authorize listener).
+            auth: (request) => (isOAuthCallback(request.method, request.url) ? 'anonymous' : 'required'),
           }),
         ),
       )
