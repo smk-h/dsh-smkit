@@ -18,6 +18,7 @@
  * tool no longer exists, would be lying about what is on the other end.
  */
 
+import { createChevronLeftIcon } from '../../../platform/icons/ChevronLeftIcon'
 import { createServerColumn } from './ServerColumn'
 import { createToolColumn } from './ToolColumn'
 import { createToolDetail, type ParamMode } from './ToolDetail'
@@ -121,8 +122,10 @@ async function copyText(text: string): Promise<boolean> {
 export function createMcpDebugPage(
   deps: ClientDeps,
   boundT: Translator,
+  onBack?: () => void,
 ): (props: { t?: Translator }) => JSX.Element {
   const { h, react, api } = deps
+  const ChevronLeftIcon = createChevronLeftIcon(deps)
   const ServerColumn = createServerColumn(deps)
   const ToolColumn = createToolColumn(deps)
   const ToolDetail = createToolDetail(deps)
@@ -376,6 +379,16 @@ export function createMcpDebugPage(
     return (
       <div className="smkit-mcpdebug-page">
         <div className="smkit-mcpdebug-page-head">
+          {onBack === undefined ? null : (
+            <button
+              className="smkit-mcpdebug-page-back"
+              type="button"
+              onClick={onBack}
+            >
+              <ChevronLeftIcon size={14} />
+              <span>{t('backToConversation')}</span>
+            </button>
+          )}
           <h2 className="smkit-mcpdebug-page-title">{t('pageTitle')}</h2>
           <span className="smkit-mcpdebug-page-spacer" aria-hidden="true" />
           <button

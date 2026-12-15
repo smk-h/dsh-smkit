@@ -51,7 +51,18 @@ export const mcpDebugFeature: ClientFeature = {
     // Built once per registration: the slot hands the seat a component identity
     // it keeps for the section's lifetime, so rebuilding it per render would
     // remount the page (and drop its state) on every shell commit.
-    const Page = createMcpDebugPage(deps, t)
+    //
+    // The page header's back control asks the layout service to return to the
+    // Conversation (`selectPanel(null)`), the same cross-plugin navigation face
+    // the process monitor uses to open its page. Reached through reflection at
+    // click time: a host without the service costs the gesture, not the entry.
+    const backToConversation = (): void => {
+      const layout = ctx.reflect?.get('layout') as
+        | { selectPanel?: (id: string | null) => void }
+        | undefined
+      layout?.selectPanel?.(null)
+    }
+    const Page = createMcpDebugPage(deps, t, backToConversation)
     const BugIcon = createBugIcon(deps)
 
     /** Whether the shell has declared the seat, and what we put in it. */

@@ -12,6 +12,7 @@ import type { LocaleDict } from '../../../platform/types'
 export const MCP_DEBUG_LOCALE_ZH: LocaleDict = {
   "panelLabel": "MCP 调试",
   "pageTitle": "MCP 调试",
+  "backToConversation": "返回会话",
   "pageIntro": "像 MCP Inspector 一样直接调用工具：选一台已连接的服务器，选一个工具，填参数，看服务器原样返回的内容与通知。",
   "refresh": "刷新",
   "clear": "清空",

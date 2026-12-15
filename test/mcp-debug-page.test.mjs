@@ -166,6 +166,11 @@ function mount(handler, options = {}) {
         return String(raw).replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match))
       },
     },
+    // The layout service is opt-in in this harness: a case that does not pass
+    // one writes a host without `ctx.layout`, where the back control no-ops.
+    ...(options.layout === undefined
+      ? {}
+      : { reflect: { get: (name) => (name === 'layout' ? options.layout : undefined) } }),
     slots: {
       inject: (_name, setup) => setup(),
       register: (options, component) => {
@@ -416,6 +421,23 @@ it('marks which parameter editor is in force', async () => {
   const box = app.render().nodes.find((node) => node.type === 'textarea')
   assert.ok(box, 'the raw editor is a textarea')
   assert.deepEqual(JSON.parse(box.props.value), {}, 'the box is seeded from the form, which is still empty')
+})
+
+it('returns to the conversation through the layout service from the header button', async () => {
+  const panelCalls = []
+  const app = mount(stubFetch(), {
+    layout: { selectPanel: (id) => panelCalls.push(id) },
+  })
+  app.render()
+  for (const effect of app.effects) effect()
+  await settle()
+
+  const back = app
+    .render()
+    .nodes.find((node) => node.type === 'button' && flatten(node).trim() === 'Back to chat')
+  assert.ok(back, 'the page header offers a back-to-chat button')
+  back.props.onClick()
+  assert.deepEqual(panelCalls, [null], 'selectPanel(null) brings the Conversation back')
 })
 
 it('seats nothing in a browser whose cache says the page is off', async () => {

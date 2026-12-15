@@ -10,6 +10,7 @@ import type { LocaleDict } from '../../../platform/types'
 export const MCP_DEBUG_LOCALE_EN: LocaleDict = {
   "panelLabel": "MCP debug",
   "pageTitle": "MCP debug",
+  "backToConversation": "Back to chat",
   "pageIntro": "Call tools the way MCP Inspector does: pick a connected server, pick a tool, fill the arguments, and read the server's raw answer and notifications.",
   "refresh": "Refresh",
   "clear": "Clear",
