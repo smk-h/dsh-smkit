@@ -192,6 +192,27 @@
   flex: 1 1 auto;
 }
 
+/* Restart and disconnect keep their box while a request is in flight: the
+ * label stays in layout but hidden, and the rotating arc sits centered over it
+ * instead of the shared pending ellipsis, so the two buttons do not shift. */
+.smkit-mcpdebug-servers-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.smkit-mcpdebug-servers-action > .smkit-mcpdebug-servers-action-spin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--dsw-alias-label-primary);
+}
+
+.smkit-mcpdebug-servers-action[data-smkit-busy='true'] > span {
+  visibility: hidden;
+}
+
 .smkit-mcpdebug-servers-identity {
   overflow: hidden;
   font-size: 11px;

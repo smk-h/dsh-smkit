@@ -370,7 +370,13 @@ it('changes only the clicked server action while it is in flight', async () => {
   await settle()
 
   assert.equal(button('Restart').props.disabled, true, 'the running action is disabled')
-  assert.equal(button('Restart').props['data-smkit-pending'], 'true', 'and shows its pending state')
+  assert.equal(button('Restart').props['data-smkit-busy'], 'true', 'and carries the spinner state')
+  assert.equal(button('Restart').props['data-smkit-pending'], undefined, 'no ellipsis overlay')
+  const spin = app
+    .render()
+    .nodes.find((node) => String(node.props?.className ?? '').includes('smkit-mcpdebug-servers-action-spin'))
+  assert.ok(spin, 'a rotating arc renders inside the button')
+  assert.match(String(spin.props.className), /smkit-ui-spin/)
   assert.equal(Boolean(button('Disconnect').props.disabled), false, 'the sibling action does not dim')
   assert.equal(button('Refresh').props.disabled, undefined, 'the header refresh does not dim')
 
@@ -378,6 +384,7 @@ it('changes only the clicked server action while it is in flight', async () => {
   await settle()
   await settle()
   assert.equal(Boolean(button('Restart').props.disabled), false, 'the action returns to normal when done')
+  assert.equal(button('Restart').props['data-smkit-busy'], undefined)
   assert.equal(button('Restart').props['data-smkit-pending'], undefined)
 })
 

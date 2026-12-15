@@ -13,6 +13,7 @@
  * cannot rebuild a wedged server is not a debugger.
  */
 
+import { createLoaderIcon } from '../../../platform/icons/LoaderIcon'
 import type { ClientDeps, Translator } from '../../../platform/types'
 import { isDown, statusKey } from '../status'
 import type { DebugGroup, DebugServer } from '../types'
@@ -32,6 +33,7 @@ export interface ServerColumnProps {
 
 export function createServerColumn(deps: ClientDeps): (props: ServerColumnProps) => JSX.Element {
   const { h } = deps
+  const Spinner = createLoaderIcon(deps)
 
   /** One fact row: a label and the value beside it, in the monospace face. */
   const fact = (label: string, value: string): JSX.Element => (
@@ -129,24 +131,30 @@ export function createServerColumn(deps: ClientDeps): (props: ServerColumnProps)
               </span>
               <span className="smkit-mcpdebug-servers-spacer" aria-hidden="true" />
               <button
-                className="smkit-ui-button"
+                className="smkit-ui-button smkit-mcpdebug-servers-action"
                 type="button"
                 disabled={busyAction === 'restart'}
                 aria-busy={busyAction === 'restart' ? true : undefined}
-                data-smkit-pending={busyAction === 'restart' ? 'true' : undefined}
+                data-smkit-busy={busyAction === 'restart' ? 'true' : undefined}
                 onClick={() => onRestart(selected)}
               >
-                {t('restart')}
+                {busyAction === 'restart' ? (
+                  <Spinner className="smkit-ui-spin smkit-mcpdebug-servers-action-spin" size={12} />
+                ) : null}
+                <span>{t('restart')}</span>
               </button>
               <button
-                className="smkit-ui-button"
+                className="smkit-ui-button smkit-mcpdebug-servers-action"
                 type="button"
                 disabled={busyAction === 'stop'}
                 aria-busy={busyAction === 'stop' ? true : undefined}
-                data-smkit-pending={busyAction === 'stop' ? 'true' : undefined}
+                data-smkit-busy={busyAction === 'stop' ? 'true' : undefined}
                 onClick={() => onStop(selected)}
               >
-                {t('stop')}
+                {busyAction === 'stop' ? (
+                  <Spinner className="smkit-ui-spin smkit-mcpdebug-servers-action-spin" size={12} />
+                ) : null}
+                <span>{t('stop')}</span>
               </button>
             </div>
             {identity === '' ? null : (
