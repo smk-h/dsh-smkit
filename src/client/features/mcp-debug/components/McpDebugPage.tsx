@@ -227,7 +227,8 @@ export function createMcpDebugPage(
     /** The raw box's own refusal (it has no fields to mark). */
     const [rawError, setRawError] = react.useState<LocalRefusal | null>(null)
     const [notifications, setNotifications] = react.useState<DebugNotificationView[]>([])
-    const [actionBusy, setActionBusy] = react.useState(false)
+    /** Which server action is in flight, so only that control changes appearance. */
+    const [actionBusy, setActionBusy] = react.useState<'restart' | 'stop' | null>(null)
 
     const refreshAll = react.useCallback(() => {
       Promise.all([api('/servers'), api('/workspaces')])
@@ -481,10 +482,11 @@ export function createMcpDebugPage(
 
     /** Restart or disconnect one server through the settings page's own route. */
     const act = (server: DebugServer, action: 'restart' | 'stop'): void => {
-      setActionBusy(true)
+      if (actionBusy !== null) return
+      setActionBusy(action)
       api(`/servers/${encodeURIComponent(server.id)}/${action}`, { method: 'POST' })
         .then((result) => {
-          setActionBusy(false)
+          setActionBusy(null)
           refreshAll()
           if (!result.ok) {
             remember(
@@ -497,7 +499,7 @@ export function createMcpDebugPage(
             )
           }
         })
-        .catch(() => setActionBusy(false))
+        .catch(() => setActionBusy(null))
     }
 
     return (
@@ -528,7 +530,6 @@ export function createMcpDebugPage(
           <button
             className="smkit-ui-button"
             type="button"
-            disabled={actionBusy}
             onClick={() => {
               refreshAll()
               refreshNotifications(selectedKey)
@@ -544,7 +545,7 @@ export function createMcpDebugPage(
             groups={groups}
             selectedId={selectedKey}
             emptyText={t(filteredToWorkspace ? 'serversEmptyWorkspace' : 'serversEmpty')}
-            busy={actionBusy}
+            busyAction={actionBusy}
             onSelect={pickServer}
             onRestart={(server) => act(server, 'restart')}
             onStop={(server) => act(server, 'stop')}

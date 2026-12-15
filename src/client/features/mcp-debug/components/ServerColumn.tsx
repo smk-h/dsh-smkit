@@ -23,8 +23,8 @@ export interface ServerColumnProps {
   selectedId: string
   /** Word shown when there is no server in the current view. */
   emptyText?: string
-  /** Restart / disconnect are in flight, or the poll is. */
-  busy: boolean
+  /** Which action is in flight, so only its own button changes state. */
+  busyAction: 'restart' | 'stop' | null
   onSelect(id: string): void
   onRestart(server: DebugServer): void
   onStop(server: DebugServer): void
@@ -48,7 +48,7 @@ export function createServerColumn(deps: ClientDeps): (props: ServerColumnProps)
     groups,
     selectedId,
     emptyText,
-    busy,
+    busyAction,
     onSelect,
     onRestart,
     onStop,
@@ -131,7 +131,9 @@ export function createServerColumn(deps: ClientDeps): (props: ServerColumnProps)
               <button
                 className="smkit-ui-button"
                 type="button"
-                disabled={busy}
+                disabled={busyAction === 'restart'}
+                aria-busy={busyAction === 'restart' ? true : undefined}
+                data-smkit-pending={busyAction === 'restart' ? 'true' : undefined}
                 onClick={() => onRestart(selected)}
               >
                 {t('restart')}
@@ -139,7 +141,9 @@ export function createServerColumn(deps: ClientDeps): (props: ServerColumnProps)
               <button
                 className="smkit-ui-button"
                 type="button"
-                disabled={busy}
+                disabled={busyAction === 'stop'}
+                aria-busy={busyAction === 'stop' ? true : undefined}
+                data-smkit-pending={busyAction === 'stop' ? 'true' : undefined}
                 onClick={() => onStop(selected)}
               >
                 {t('stop')}

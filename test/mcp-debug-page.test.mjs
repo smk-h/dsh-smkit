@@ -347,6 +347,40 @@ it('lists the connected server, its tools, and the server identity', async () =>
   assert.match(text, /9\.9\.9/, 'the handshake version reaches the rail')
 })
 
+it('changes only the clicked server action while it is in flight', async () => {
+  const release = Promise.withResolvers()
+  const base = stubFetch()
+  const app = mount(async (path, options) => {
+    if (path === '/servers/srv-1/restart') {
+      await release.promise
+      return response({})
+    }
+    return base(path, options)
+  })
+  app.render()
+  for (const effect of app.effects) effect()
+  await settle()
+
+  const button = (label) =>
+    app
+      .render()
+      .nodes.find((node) => node.type === 'button' && flatten(node).trim() === label)
+
+  button('Restart').props.onClick()
+  await settle()
+
+  assert.equal(button('Restart').props.disabled, true, 'the running action is disabled')
+  assert.equal(button('Restart').props['data-smkit-pending'], 'true', 'and shows its pending state')
+  assert.equal(Boolean(button('Disconnect').props.disabled), false, 'the sibling action does not dim')
+  assert.equal(button('Refresh').props.disabled, undefined, 'the header refresh does not dim')
+
+  release.resolve()
+  await settle()
+  await settle()
+  assert.equal(Boolean(button('Restart').props.disabled), false, 'the action returns to normal when done')
+  assert.equal(button('Restart').props['data-smkit-pending'], undefined)
+})
+
 it('filters the server list by workspace from the header picker', async () => {
   const base = stubFetch()
   const app = mount(async (path, options) => {
