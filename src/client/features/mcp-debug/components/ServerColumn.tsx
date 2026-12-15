@@ -21,6 +21,8 @@ export interface ServerColumnProps {
   t: Translator
   groups: DebugGroup[]
   selectedId: string
+  /** Word shown when there is no server in the current view. */
+  emptyText?: string
   /** Restart / disconnect are in flight, or the poll is. */
   busy: boolean
   onSelect(id: string): void
@@ -45,6 +47,7 @@ export function createServerColumn(deps: ClientDeps): (props: ServerColumnProps)
     t,
     groups,
     selectedId,
+    emptyText,
     busy,
     onSelect,
     onRestart,
@@ -85,7 +88,7 @@ export function createServerColumn(deps: ClientDeps): (props: ServerColumnProps)
           </span>
         </div>
         <div className="smkit-mcpdebug-servers-list">
-          {total === 0 ? <p className="smkit-mcpdebug-servers-empty">{t('serversEmpty')}</p> : null}
+          {total === 0 ? <p className="smkit-mcpdebug-servers-empty">{emptyText ?? t('serversEmpty')}</p> : null}
           {groups.map((group) => (
             <div className="smkit-mcpdebug-servers-group" key={group.path || 'global'}>
               <div className="smkit-mcpdebug-servers-group-name" title={group.path}>

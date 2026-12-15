@@ -87,6 +87,45 @@ const DORMANT_WORKSPACES = {
   ],
 }
 
+/** Two workspaces that both configure a server with the same name, plus an empty one. */
+const FILTER_WORKSPACES = {
+  workspaces: [
+    {
+      path: '/proj/alpha',
+      exclude: [],
+      error: '',
+      servers: [
+        {
+          id: 'ws-alpha',
+          name: 'shared',
+          type: 'stdio',
+          authMode: 'none',
+          status: 'connected',
+          tools: [],
+          error: '',
+        },
+      ],
+    },
+    {
+      path: '/proj/beta',
+      exclude: [],
+      error: '',
+      servers: [
+        {
+          id: 'ws-beta',
+          name: 'shared',
+          type: 'stdio',
+          authMode: 'none',
+          status: 'connected',
+          tools: [],
+          error: '',
+        },
+      ],
+    },
+    { path: '/proj/gamma', exclude: [], error: '', servers: [] },
+  ],
+}
+
 /**
  * Mount the bundle and hand back the one page component, its seats, and a
  * renderer that keeps hook state across passes.
@@ -301,6 +340,71 @@ it('lists the connected server, its tools, and the server identity', async () =>
   assert.match(text, /echo/)
   assert.match(text, /Echo the text back/)
   assert.match(text, /9\.9\.9/, 'the handshake version reaches the rail')
+})
+
+it('filters the server list by workspace from the header picker', async () => {
+  const base = stubFetch()
+  const app = mount(async (path, options) => {
+    if (path === '/workspaces') return response(FILTER_WORKSPACES)
+    return base(path, options)
+  })
+  app.render()
+  for (const effect of app.effects) effect()
+  await settle()
+
+  const groupNames = () =>
+    app
+      .render()
+      .nodes.filter((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-servers-group-name')
+      .map((node) => flatten(node))
+  const serverRows = () =>
+    app
+      .render()
+      .nodes.filter((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-servers-row')
+  const trigger = () =>
+    app
+      .render()
+      .nodes.find((node) => node.type === 'button' && node.props?.['aria-label'] === 'View workspace')
+  const option = (label) =>
+    app
+      .render()
+      .nodes.find(
+        (node) =>
+          node.type === 'button' &&
+          node.props?.role === 'option' &&
+          flatten(node).trim() === label,
+      )
+
+  assert.deepEqual(
+    groupNames(),
+    ['Global', 'Workspace · alpha', 'Workspace · beta'],
+    'all scopes appear by default, with the empty workspace left out',
+  )
+
+  trigger().props.onClick()
+  const beta = option('beta')
+  assert.ok(beta, 'the menu lists every workspace, including the empty one')
+  beta.props.onClick()
+  await settle()
+
+  assert.deepEqual(groupNames(), ['Workspace · beta'], 'only the chosen workspace is listed')
+  assert.equal(serverRows().length, 1, 'its server is the only row')
+  const selectedRow = serverRows().find((node) => node.props['data-smkit-active'] === 'true')
+  assert.ok(selectedRow, 'the selection moves into the filtered scope')
+  assert.match(flatten(selectedRow), /shared/)
+  assert.doesNotMatch(app.render().text, /debug-stub/, 'the old global server is no longer selected')
+
+  trigger().props.onClick()
+  option('gamma').props.onClick()
+  await settle()
+  assert.deepEqual(groupNames(), [], 'the empty workspace draws no group heading')
+  assert.equal(serverRows().length, 0)
+  assert.match(app.render().text, /This workspace has no MCP server yet/)
+
+  trigger().props.onClick()
+  option('All').props.onClick()
+  await settle()
+  assert.deepEqual(groupNames(), ['Global', 'Workspace · alpha', 'Workspace · beta'])
 })
 
 it('sends the form as one arguments object and renders the answer', async () => {

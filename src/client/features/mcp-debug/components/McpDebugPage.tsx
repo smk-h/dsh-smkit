@@ -19,11 +19,16 @@
  */
 
 import { createChevronLeftIcon } from '../../../platform/icons/ChevronLeftIcon'
+import { createFolderIcon } from '../../../platform/icons/FolderIcon'
+import { createMonitorIcon } from '../../../platform/icons/MonitorIcon'
+import { createIconSelect } from '../../../platform/ui/IconSelect'
+import { watchTipBoundaries } from '../../../platform/ui/tip'
 import { createServerColumn } from './ServerColumn'
 import { createToolColumn } from './ToolColumn'
 import { createToolDetail, type ParamMode } from './ToolDetail'
 import { buildArguments, fieldsOf, parseRawArguments, seedArguments } from '../schema'
 import type { ClientDeps, Translator } from '../../../platform/types'
+import type { IconSelectClasses } from '../../../platform/ui/IconSelect'
 import type { LocalRefusal } from '../schema'
 import type {
   CallOutcome,
@@ -63,6 +68,18 @@ const NOTIFY_REFRESH_MS = 3_000
 const COPY_FEEDBACK_MS = 2_000
 /** How many past calls the history keeps. */
 const HISTORY_LIMIT = 25
+
+/** Filter value for every scope: the global tier plus every workspace. */
+const ALL_WORKSPACES = ''
+/** Filter value for the profile-wide tier only; not a valid workspace path. */
+const GLOBAL_SCOPE = '@global'
+
+/** Compact trigger family for the header's workspace picker (see page.css). */
+const WORKSPACE_PICKER_CLASSES: IconSelectClasses = {
+  root: 'smkit-mcpdebug-page-workspace-picker',
+  trigger: 'smkit-mcpdebug-page-workspace-trigger',
+  label: 'smkit-mcpdebug-page-workspace-value',
+}
 
 /** The last path segment of a workspace, or the path itself when there is none. */
 function baseName(path: string): string {
@@ -108,6 +125,13 @@ function fromWorkspace(view: WorkspaceServerView, path: string): DebugServer {
   }
 }
 
+/** Narrow the grouped server list to one workspace filter value. */
+function filterGroups(groups: DebugGroup[], filter: string): DebugGroup[] {
+  if (filter === ALL_WORKSPACES) return groups
+  if (filter === GLOBAL_SCOPE) return groups.filter((group) => group.path === '')
+  return groups.filter((group) => group.path === filter)
+}
+
 /** Put one command on the clipboard; false when the browser refuses. */
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -126,6 +150,9 @@ export function createMcpDebugPage(
 ): (props: { t?: Translator }) => JSX.Element {
   const { h, react, api } = deps
   const ChevronLeftIcon = createChevronLeftIcon(deps)
+  const FolderIcon = createFolderIcon(deps)
+  const MonitorIcon = createMonitorIcon(deps)
+  const IconSelect = createIconSelect(deps)
   const ServerColumn = createServerColumn(deps)
   const ToolColumn = createToolColumn(deps)
   const ToolDetail = createToolDetail(deps)
@@ -138,6 +165,7 @@ export function createMcpDebugPage(
 
     const [servers, setServers] = react.useState<ServerView[]>([])
     const [workspaces, setWorkspaces] = react.useState<WorkspaceView[]>([])
+    const [workspaceFilter, setWorkspaceFilter] = react.useState(ALL_WORKSPACES)
     const [selectedId, setSelectedId] = react.useState('')
     const [query, setQuery] = react.useState('')
     const [toolName, setToolName] = react.useState('')
@@ -182,7 +210,7 @@ export function createMcpDebugPage(
     // workspace's directory name, then that workspace's server, and took the
     // middle line for a server in the global tier. The workspace headings carry
     // their own prefix for the same reason.
-    const groups: DebugGroup[] = [
+    const allGroups: DebugGroup[] = [
       { label: t('groupGlobal'), path: '', servers: servers.map(fromGlobal) },
       ...workspaces.map((workspace) => ({
         label: t('groupWorkspace', { name: baseName(workspace.path) }),
@@ -190,6 +218,29 @@ export function createMcpDebugPage(
         servers: (workspace.servers ?? []).map((view) => fromWorkspace(view, workspace.path)),
       })),
     ].filter((group) => group.servers.length > 0)
+
+    // A workspace filter value whose workspace disappeared (removed from the
+    // host, or a stale selection after a reload) falls back to everything.
+    const workspaceFilterValue =
+      workspaceFilter === ALL_WORKSPACES ||
+      workspaceFilter === GLOBAL_SCOPE ||
+      workspaces.some((workspace) => workspace.path === workspaceFilter)
+        ? workspaceFilter
+        : ALL_WORKSPACES
+    const groups = filterGroups(allGroups, workspaceFilterValue)
+    const filteredToWorkspace =
+      workspaceFilterValue !== ALL_WORKSPACES && workspaceFilterValue !== GLOBAL_SCOPE
+    const workspaceOptions = [
+      { value: ALL_WORKSPACES, label: t('allWorkspaces') },
+      { value: GLOBAL_SCOPE, label: t('groupGlobal'), icon: <MonitorIcon /> },
+      ...workspaces.map((workspace) => ({
+        value: workspace.path,
+        label: baseName(workspace.path),
+        title: workspace.path,
+        group: t('groupWorkspaces'),
+        icon: <FolderIcon />,
+      })),
+    ]
 
     const all = groups.flatMap((group) => group.servers)
     // With nothing picked yet the page opens on something rather than on an
@@ -220,6 +271,10 @@ export function createMcpDebugPage(
       return () => clearInterval(timer)
     }, [refreshNotifications, selectedKey])
 
+    // The workspace picker's path bubble is clamped against clip edges the
+    // same way the settings pages clamp theirs (see platform/ui/tip).
+    react.useEffect(() => watchTipBoundaries(), [])
+
     const normalized = query.trim().toLocaleLowerCase()
     const tools: ToolView[] = selected === null
       ? []
@@ -245,6 +300,22 @@ export function createMcpDebugPage(
       setOutcome(null)
       setNotifications([])
       refreshNotifications(id)
+    }
+
+    /** Change the workspace filter and keep the selection inside its scope. */
+    const changeWorkspace = (next: string): void => {
+      setWorkspaceFilter(next)
+      const nextServers = filterGroups(allGroups, next).flatMap((group) => group.servers)
+      if (nextServers.some((server) => server.id === selectedKey)) return
+      if (nextServers.length === 0) {
+        setSelectedId('')
+        setToolName('')
+        setOutcome(null)
+        setNotifications([])
+        return
+      }
+      const chosen = nextServers.find((server) => server.status === 'connected') ?? nextServers[0]
+      pickServer(chosen.id)
     }
 
     const pickTool = (name: string): void => {
@@ -391,6 +462,16 @@ export function createMcpDebugPage(
           )}
           <h2 className="smkit-mcpdebug-page-title">{t('pageTitle')}</h2>
           <span className="smkit-mcpdebug-page-spacer" aria-hidden="true" />
+          <div className="smkit-mcpdebug-page-workspace">
+            <span className="smkit-mcpdebug-page-workspace-label">{t('viewWorkspace')}</span>
+            <IconSelect
+              ariaLabel={t('viewWorkspace')}
+              value={workspaceFilterValue}
+              options={workspaceOptions}
+              onChange={changeWorkspace}
+              classes={WORKSPACE_PICKER_CLASSES}
+            />
+          </div>
           <button
             className="smkit-ui-button"
             type="button"
@@ -409,6 +490,7 @@ export function createMcpDebugPage(
             t={t}
             groups={groups}
             selectedId={selectedKey}
+            emptyText={t(filteredToWorkspace ? 'serversEmptyWorkspace' : 'serversEmpty')}
             busy={actionBusy}
             onSelect={pickServer}
             onRestart={(server) => act(server, 'restart')}
