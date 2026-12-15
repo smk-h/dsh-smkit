@@ -59,10 +59,32 @@ export function brokerIdentity(
   return { server: rest.slice(0, split), tool: rest.slice(split + 2) }
 }
 
+/**
+ * List the tool schemas one registry reports for an agent, across host
+ * generations. DSH 0.2 and earlier expose `tools.schemas(agent)`; DSH 0.3
+ * replaced it with the root registry's `getAll(agent)`, whose entries carry
+ * the same `name`/`description`/`parameters` face. A host with neither (or a
+ * stub registry that only implements part of the slice) answers no tools.
+ *
+ * @param tools - the registry (root or agent-scoped) to read.
+ * @param agent - the viewing agent, when one is known.
+ * @returns the reported tool schemas in registry order.
+ */
+export function listToolSchemas(tools: ToolsRegistry, agent?: AgentLike): ToolSchemaView[] {
+  if (typeof tools.schemas === 'function') return tools.schemas(agent)
+  if (typeof tools.getAll === 'function') {
+    return tools.getAll(agent).map((definition) => ({
+      name: definition.name,
+      ...(definition.description === undefined ? {} : { description: definition.description }),
+      ...(definition.parameters === undefined ? {} : { parameters: definition.parameters }),
+    }))
+  }
+  return []
+}
+
 /** The MCP tools visible to one agent, as search rows. */
 export function brokerCatalog(tools: ToolsRegistry, agent: AgentLike): BrokerCatalogEntry[] {
-  return tools
-    .schemas(agent)
+  return listToolSchemas(tools, agent)
     .filter((schema) => isMcpToolName(schema.name))
     .map((schema) => ({ schema, ...brokerIdentity(tools, schema, agent) }))
 }

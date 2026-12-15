@@ -14,7 +14,7 @@ import { saveState } from '../state.js'
 import { registrationSignature } from '../mcp/tools.js'
 import { serviceOf } from '../../../platform/util/services.js'
 import { errorText } from '../../../platform/util/text.js'
-import { isMcpToolName, makeBrokerDefinitions } from './definitions.js'
+import { isMcpToolName, listToolSchemas, makeBrokerDefinitions } from './definitions.js'
 import { stubDefinition } from './shadow.js'
 import type { BrokerCatalogEntry } from './definitions.js'
 import type { Runtime } from '../runtime.js'
@@ -88,31 +88,18 @@ export interface BrokerRuntime {
   install(): () => void
   /** Toggle broker mode, persisting the setting (rolled back on write failure). */
   setOnDemandToolInjection(enabled: boolean): void
-  /**
-   * Approve one host-side call for the guard — the `/mcp` command.
-   *
-   * `callId` is the identity that survives on every host generation: dsh 0.1
-   * carries the minted `token` through as the call's `parent`, dsh 0.2's batch
-   * entry point drops it but keeps `calls[].id`, which the caller sets from the
-   * same value. Both are registered, so the guard waves the call through either
-   * way. While broker mode is off there is no guard to satisfy; `release`
-   * stays a no-op either way.
-   */
-  approveDirectCall(callId: string): { token: unknown; release: () => void }
 }
 
 export function createBrokerRuntime(deps: BrokerRuntimeDeps): BrokerRuntime {
   const { runtime, logger, tools, on, services, catalogOf, applyAgentStubMode } = deps
-  // Hoisted out of `install()`: the guard and a host-side caller (the `/mcp`
-  // command) have to agree on the same set across install/uninstall cycles.
+  // Hoisted out of `install()`: nested broker calls have to agree on the same
+  // approval sets across install/uninstall cycles.
   const approvedParents = new Set<unknown>()
   // dsh 0.2's batch entry point (`tools.execute({ calls })`) carries neither
   // `parent` nor the flat fields, so the token above is invisible to the guard
-  // there. The batch keeps the caller's `callId` (`calls[].id`), and that is the
-  // identity both host-side callers already pass, so approvals are tracked by
-  // call id as well — one mechanism per generation, same guard.
+  // there. The batch keeps the caller's `callId` (`calls[].id`), so approvals
+  // are tracked by call id as well — one mechanism per generation, same guard.
   const approvedCallIds = new Set<string>()
-  let hostCallSeq = 0
   /** Per-agent shadow rows for the **global** tools (a shared registry). */
   const agentShadows = new Map<object, Map<string, { dispose: () => void; signature: string; sourceSignature: string }>>()
 
@@ -187,8 +174,7 @@ export function createBrokerRuntime(deps: BrokerRuntimeDeps): BrokerRuntime {
       return
     }
     const visible = new Set(
-      tools
-        .schemas(agent as AgentLike)
+      listToolSchemas(tools, agent as AgentLike)
         .filter((schema) => isMcpToolName(schema.name))
         .map((schema) => schema.name),
     )
@@ -355,18 +341,5 @@ export function createBrokerRuntime(deps: BrokerRuntimeDeps): BrokerRuntime {
     }
   }
 
-  function approveDirectCall(callId: string): { token: unknown; release: () => void } {
-    const token = Symbol(`host-call-${hostCallSeq++}`)
-    approvedParents.add(token)
-    approvedCallIds.add(callId)
-    return {
-      token,
-      release: () => {
-        approvedParents.delete(token)
-        approvedCallIds.delete(callId)
-      },
-    }
-  }
-
-  return { install, setOnDemandToolInjection, approveDirectCall }
+  return { install, setOnDemandToolInjection }
 }

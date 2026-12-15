@@ -7,14 +7,16 @@
  * `tools/list` entry, which is what `mcp_describe_tool` and the settings page
  * must answer with.
  *
- * Visibility still comes from the registry: `tools.schemas(agent)` is the set
- * the agent can actually call, so a workspace `exclude` mask or a code agent's
- * narrower view is honoured without re-deriving the rules here.
+ * Visibility still comes from the registry: its visible tool schemas are the
+ * set the agent can actually call, so a workspace `exclude` mask or a code
+ * agent's narrower view is honoured without re-deriving the rules here. The
+ * read goes through `listToolSchemas`, which works on both the 0.2 face
+ * (`schemas`) and the 0.3 face (`getAll`).
  */
 
 import { convParams } from '../mcp/schema.js'
 import { publicName } from '../mcp/naming.js'
-import { brokerIdentity } from './definitions.js'
+import { brokerIdentity, listToolSchemas } from './definitions.js'
 import type { Runtime } from '../runtime.js'
 import type { BrokerCatalogEntry } from './definitions.js'
 import type { AgentLike, ToolsRegistry } from '../types.js'
@@ -44,8 +46,8 @@ export function createBrokerCatalog(
     // catalogue empty.
     const visible = new Set<string>()
     for (const table of [registry, (agent as { ctx?: { tools?: ToolsRegistry } }).ctx?.tools]) {
-      if (table === undefined || typeof table.schemas !== 'function') continue
-      for (const schema of table.schemas(agent)) {
+      if (table === undefined) continue
+      for (const schema of listToolSchemas(table, agent)) {
         if (schema.name.startsWith('mcp__')) visible.add(schema.name)
       }
     }
@@ -96,7 +98,7 @@ export function createBrokerCatalog(
 
     // Anything visible that no connection owns (another plugin's `mcp__` tool,
     // or a harness with no live connections) still answers from the registry.
-    for (const schema of registry.schemas(agent)) {
+    for (const schema of listToolSchemas(registry, agent)) {
       if (!schema.name.startsWith('mcp__') || rows.has(schema.name)) continue
       rows.set(schema.name, { schema, ...brokerIdentity(registry, schema, agent) })
     }

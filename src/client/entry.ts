@@ -20,10 +20,8 @@
 
 import { explorerCollapseFeature } from './features/explorer-collapse/client'
 import { explorerMenuFeature } from './features/explorer-menu/client'
-import { inputHistoryFeature } from './features/input-history/client'
 import { lineJumpFeature } from './features/line-jump/client'
 import { markdownOutlineFeature } from './features/markdown-outline/client'
-import { mcpCommandFeature } from './features/mcp-command/client'
 import { mcpDebugFeature } from './features/mcp-debug/client'
 import { openSpecFeature } from './features/openspec/client'
 import { processMonitorFeature } from './features/process-monitor/client'
@@ -67,9 +65,6 @@ const FEATURES: ClientFeature[] = [
   sessionDeleteFeature,
   notifyFeature,
   settingsFeature,
-  // The `/mcp` picker: it decorates the HOST command's bare invocation, so it
-  // registers after the pages and before the surfaces that decorate the shell.
-  mcpCommandFeature,
   // The debug page: a panel of its own in the main column, opened from the
   // left rail. It reads the host's state and writes nothing, so its position in
   // this list only decides where its dictionary lands.
@@ -94,9 +89,6 @@ const FEATURES: ClientFeature[] = [
   outlineFeature,
   explorerMenuFeature,
   explorerCollapseFeature,
-  // The composer's own keystroke: last, because it reads the draft store the
-  // others write through and must never outrank a seat that draws something.
-  inputHistoryFeature,
 ]
 
 export function createPlugin(): { apply(ctx: ClientContext): void; inject: string[] } {
@@ -150,12 +142,10 @@ export function createPlugin(): { apply(ctx: ClientContext): void; inject: strin
       // next to this plugin: it registers the same `mcp` locale namespace, and
       // dsh answers that duplicate — not the feature — with an exception that
       // costs the whole entry. So the MCP half stands down here: no `mcp`
-      // dictionary, no `/mcp` picker. The host half makes the same call from the
-      // profile manifest, so both sides agree on which plugin owns MCP.
+      // dictionary. The host half makes the same call from the profile
+      // manifest, so both sides agree on which plugin owns MCP.
       const upstream = upstreamMcpManagerPresent()
-      const features = upstream
-        ? FEATURES.filter((feature) => feature !== mcpCommandFeature)
-        : FEATURES
+      const features = FEATURES
       // The platform dictionary is registered before the features: the platform
       // layer's own components read their copy through `platformT`, and each
       // feature binds its own namespace afterwards.

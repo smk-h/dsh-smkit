@@ -143,7 +143,15 @@ export interface ToolsRegistry {
   register(definition: ToolDefinition): () => void
   restrict(options: { deny: string[] }): () => void
   guard(check: (exec: ToolExecContext & { name: string }) => string | undefined): () => void
-  schemas(agent?: AgentLike): ToolSchemaView[]
+  /**
+   * Pre-0.3 host tool listing. DSH 0.3 replaced it with the root registry's
+   * `getAll(scope)`, so a host on that line no longer exposes this method;
+   * callers read tool schemas through `listToolSchemas` instead of calling
+   * either face directly.
+   */
+  schemas?(agent?: AgentLike): ToolSchemaView[]
+  /** DSH 0.3+ root entries visible to a scope (definitions, not just schemas). */
+  getAll?(agent?: AgentLike): readonly ToolDefinition[]
   get(name: string, agent?: AgentLike): ToolDefinition | undefined
   execute(call: ToolExecContext): Promise<ToolExecOutcome>
 }

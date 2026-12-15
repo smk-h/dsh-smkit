@@ -220,10 +220,6 @@ it('stands its MCP half down when dsh-mcp-manager shares the boot graph', () => 
   const app = mount(async () => response({}), 'en', { upstream: true })
   assert.equal(app.dictionaries.mcp, undefined, 'the upstream manager owns the `mcp` namespace')
   assert.ok(app.dictionaries.skills, 'the remaining settings pages keep their copy')
-  assert.ok(
-    !app.effectLabels.includes('smkit: mcp-command/dictionaries'),
-    'the `/mcp` picker stands down with the rest of the MCP half',
-  )
   assert.equal(
     app.spec.id,
     'smkit-settings',
@@ -241,7 +237,7 @@ it('stands its MCP half down when dsh-mcp-manager shares the boot graph', () => 
 
 it('registers a balanced dictionary per namespace, with effect cleanup and every seat', () => {
   const app = mount(async () => response({}))
-  for (const namespace of ['platform', 'smkit', 'mcp', 'session-delete', 'custom-settings', 'skills', 'local-cache', 'notify', 'openspec', 'theme-center', 'tab-menu', 'markdown-outline', 'line-jump', 'selection-quote', 'explorer', 'input-history', 'mcp-debug']) {
+  for (const namespace of ['platform', 'smkit', 'mcp', 'session-delete', 'custom-settings', 'skills', 'local-cache', 'notify', 'openspec', 'theme-center', 'tab-menu', 'markdown-outline', 'line-jump', 'selection-quote', 'explorer', 'mcp-debug']) {
     assert.deepEqual(
       Object.keys(app.dictionaries[namespace].zh).sort(),
       Object.keys(app.dictionaries[namespace].en).sort(),
@@ -292,11 +288,9 @@ it('registers a balanced dictionary per namespace, with effect cleanup and every
     // The session-manager page's own dictionary, seated by the merged section
     // like the pages above it.
     'smkit: session-manager/dictionaries',
-    // The `/mcp` picker's dictionary (search box, group heading, row copy).
-    'smkit: mcp-command/dictionaries',
-    // The debug page's dictionary. It sits after the picker's because its seat
-    // takes no service at mount: a panel id in the main column and a rail entry
-    // are declarations the shell reads when it draws its own chrome.
+    // The debug page's dictionary. Its seat takes no service at mount: a panel
+    // id in the main column and a rail entry are declarations the shell reads
+    // when it draws its own chrome.
     'smkit: mcp-debug/dictionaries',
     // The process monitor page: its dictionary only — the page's poll and its
     // clock belong to the page's own mount, not to the entry (see
@@ -328,18 +322,11 @@ it('registers a balanced dictionary per namespace, with effect cleanup and every
     // hangs the button on the neighbour's file window (see
     // `features/explorer-collapse`).
     'smkit: explorer-collapse/dictionaries',
-    // The composer's `/mcp` history: its (empty) dictionary, then the one
-    // keydown listener that answers ↑ / ↓ (see `features/input-history`).
-    'smkit: input-history/dictionaries',
     'smkit: notify/heartbeat',
     // The web-delivery subscriber: the second notification path for remote
     // hosts, holding one event-stream open for the host's pushed decisions.
     'smkit: notify/web-delivery',
     'smkit: merged settings nav row',
-    // The `/mcp` picker's decoration of the host command. This harness
-    // publishes no `commandUi` service, so the effect resolves to the
-    // stand-down disposer — the label is still the registration's own.
-    'smkit: mcp/command panel',
     // The debug page's gate: one subscription, so the switch on the MCP page can
     // seat or unseat the page without a restart.
     'smkit: mcp-debug/gate',
@@ -374,9 +361,6 @@ it('registers a balanced dictionary per namespace, with effect cleanup and every
     // neighbour's file windows, and the button it inserts beside each search
     // box (the shell's own seat needs no watch — see `features/explorer-collapse`).
     'smkit: explorer/collapse-all',
-    // The composer's `/mcp` history: one capture-phase keydown listener, and
-    // nothing drawn (see `features/input-history`).
-    'smkit: input history',
   ])
   // Every key a component asks for must exist in one of the registered
   // dictionaries: business copy in its feature's namespace, the dialog's shared

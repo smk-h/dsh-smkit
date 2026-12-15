@@ -87,7 +87,7 @@ export function createTransports(deps: TransportsDeps): Transports {
     // lines. The label is the configured server *name*, not the id — an id is
     // a hash by construction (`ws-<sha256>` for workspace tier, opaque base64
     // for global tier), and a row the reader cannot pronounce is a row they
-    // cannot match against the /mcp picker. A workspace-tier server carries
+    // cannot match against the settings page's server names. A workspace-tier server carries
     // the workspace's directory name too: the same server name in two
     // workspaces is two servers, and this is the one place to say so.
     if (transport.pid !== null) {

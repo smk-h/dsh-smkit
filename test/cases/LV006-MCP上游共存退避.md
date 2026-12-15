@@ -4,7 +4,7 @@
 
 ## 一、 用例定位
 
-（1）用例编号 LV006，被测功能是宿主侧 `upstreamMcpManagerInstalled()`（读 profile 的 `dsh.profile.bundles`）与客户端侧 `upstreamMcpManagerPresent()`（读启动图 `__DSH_BOOT__.entries`）两处判定，以及由此产生的三条行为：不注册 `mcp__*` 工具与 `/mcp` 命令、不注册 `mcp` 语言命名空间、设置区隐藏 MCP 页。
+（1）用例编号 LV006，被测功能是宿主侧 `upstreamMcpManagerInstalled()`（读 profile 的 `dsh.profile.bundles`）与客户端侧 `upstreamMcpManagerPresent()`（读启动图 `__DSH_BOOT__.entries`）两处判定，以及由此产生的三条行为：不注册 `mcp__*` 工具、不注册 `mcp` 语言命名空间、设置区隐藏 MCP 页。
 
 （2）不放进单元测试的原因：[`test/upstream-standdown.test.mjs`](../upstream-standdown.test.mjs) 只验探测函数读哪份清单，[`test/client-language.test.mjs`](../client-language.test.mjs) 用 VM 跑客户端包、断言字典与页签。两者都碰不到真实的 dsh 加载器，也复现不了「同名 locale 命名空间 + 同语言 → 整个 entry 失败」这条只有真加载器才会走的路——上线前那次白屏就是它。
 

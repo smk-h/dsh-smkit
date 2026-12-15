@@ -43,9 +43,8 @@ export function applyTransportFields(
  * of, and the list rides the settings page's 3-second poll.
  *
  * The public name comes from the server name because only this projection sees
- * both halves of it; every caller that must address the registered tool
- * (`/mcp help`, `/mcp call`, a picker that completes a command line) reads it
- * from here instead of re-deriving the rule.
+ * both halves of it; every caller that must address a registered MCP tool
+ * reads it from here instead of re-deriving the rule.
  *
  * @param tools - the raw `tools/list` entries of one server.
  * @param server - the server those entries came from; its name is the prefix.

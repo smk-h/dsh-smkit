@@ -28,7 +28,7 @@
 
 它们不是 MCP 工具，也不是 dsh 自带的内置工具，而是本插件通过 `tools.register()` 注册进 dsh 工具表的普通第三方工具。对 dsh 内核与模型来说，它们和 `edit`、`read_file` 这类内置工具平级：同一张注册表、同一套 guard 与权限、同一条调用日志，区别只在注册者与卸载时机。
 
-真实 MCP 工具仍然每条都注册成 `mcp__<服务器>__<工具名>`，`execute` 也没有被替换，只是不再把完整定义送到模型面前。打开开关后，模型侧的常规入口就是这三个工具——直接调用 `mcp__*` 会被 guard 挡下，只有嵌套执行与宿主的 `/mcp call` 例外。
+真实 MCP 工具仍然每条都注册成 `mcp__<服务器>__<工具名>`，`execute` 也没有被替换，只是不再把完整定义送到模型面前。打开开关后，模型侧的常规入口就是这三个工具——直接调用 `mcp__*` 会被 guard 挡下，只有 broker 的嵌套执行例外。
 
 ![三张表，一张注册表](./LV002-MCP按需工具代理/img/tool-layers.svg)
 
@@ -158,7 +158,7 @@ broker 安装的 guard 会拒绝一切直接调用 `mcp__*` 的请求，只对�
 
 （2）`callId` 在 `approvedCallIds` 里的调用（dsh 0.2 的批量入口丢掉 `parent`，但保留 `calls[].id`）。
 
-`mcp_execute_tool` 在嵌套调用前后往这两个集合里增删，`finally` 里清理。`/mcp call` 用 `approveDirectCall(callId)` 走同一套放行，所以命令行入口与模型入口的行为完全一致。两套身份并存不是冗余，而是为了同时兼容两代宿主：只留一套，另一代上代理就调不动自己。
+`mcp_execute_tool` 在嵌套调用前后往这两个集合里增删，`finally` 里清理。两套身份并存不是冗余，而是为了同时兼容两代宿主：只留一套，另一代上代理就调不动自己。
 
 #### 3.4 结果渲染
 
@@ -253,10 +253,9 @@ on('system-prompt/assemble', ...)   // ④ 剥离工具清单或打桩
 
 ### 3. 能力边界与代价
 
-- **可见性不变**：目录的全局层仍按 `tools.schemas(agent)` 过滤，`exclude` 掩码与 code agent 的窄视图照旧生效；工作区工具注册在 agent 自己的表里，本来就不受这层掩码。
+- **可见性不变**：目录的全局层仍按注册表报告的可见工具（旧宿主的 `schemas` / DSH 0.3 的 `getAll`）过滤，`exclude` 掩码与 code agent 的窄视图照旧生效；工作区工具注册在 agent 自己的表里，本来就不受这层掩码。
 - **权限不变**：嵌套调用走完整管线，代理不会绕过任何一道守卫。
 - **失败模式变化**：名字写错得到 `not visible in this session`，而不是“工具不存在”；参数写错得到服务器原始报错。
-- **命令入口不受影响**：`/mcp list`、`/mcp search`、`/mcp call` 始终可用，且与 broker 共用放行机制。
 - **多一次决策**：模型要先判断“该搜什么”，再判断“该调哪个”。工具目录混乱或描述质量差时，这一步的收益会明显下降。
 
 ### 4. 对照表
@@ -265,7 +264,7 @@ on('system-prompt/assemble', ...)   // ④ 剥离工具清单或打桩
 | --- | --- | --- |
 | 注册表内容 | 只有 `mcp__*` | `mcp__*` + 三个 broker 工具 |
 | 模型可见工具 | 每个 MCP 工具的完整定义 | 三个入口（外加短桩或延迟加载） |
-| 直接调用 `mcp__*` | 允许 | 被 guard 拒绝（嵌套执行与 `/mcp call` 除外） |
+| 直接调用 `mcp__*` | 允许 | 被 guard 拒绝（嵌套执行除外） |
 | 参数表来源 | 请求里自带 | `mcp_describe_tool` 现取 |
 | 单次调用往返 | 1 次 | 1～3 次 |
 | 上下文固定开销 | 与工具数量成正比 | 三条固定定义 |
@@ -282,15 +281,12 @@ on('system-prompt/assemble', ...)   // ④ 剥离工具清单或打桩
 
 （2）打开开关，新开一轮对话，确认出现三个入口；此时直接调用 `mcp__*` 应被 guard 拒绝。
 
-（3）用 `/mcp list` 与 `/mcp search <关键词>` 对照 broker 目录，确认两者结果一致。
-
-（4）在模型侧走一遍 `search` → `describe` → `execute`，确认参数表与服务器实际 schema 一致。
+（3）在模型侧走一遍 `search` → `describe` → `execute`，确认参数表与服务器实际 schema 一致。
 
 ### 2. 自动化用例
 
 - [`test/broker-search.test.mjs`](../test/broker-search.test.mjs)：检索排序、别名扩展、模糊匹配、`limit` 钳制。
 - [`test/shadow-stubs.test.mjs`](../test/shadow-stubs.test.mjs)：影子桩的注册、替换与撤销。
-- [`test/mcp-command.test.mjs`](../test/mcp-command.test.mjs)：`/mcp` 命令与 broker 共用放行机制。
 - [`test/cases/LV007-MCP影子桩.md`](../test/cases/LV007-MCP影子桩.md)：影子桩的人工复验步骤。
 
 ---

@@ -10,9 +10,6 @@
  *   off  关掉按需代理 → 请求里是完整定义（对照组）
  *   on   打开按需代理 → 第一轮仍是完整定义（判定发生在装配时），第二轮起换成短桩
  *
- * 同时验两个容易漏的伴生行为：`/mcp help` 仍给出真实参数表（目录读连接记录），
- * 以及 `/mcp call` 仍能执行（短桩保留了 executor）。
- *
  * ## 用法
  *
  *     pnpm test:cases:shadow
@@ -267,7 +264,7 @@ async function waitForIdle(page, timeoutMs = 120000) {
   }
 }
 
-/** 在页面里发一条输入（对话或 `/mcp` 命令），并等它跑完。 */
+/** 在页面里发一条对话输入，并等它跑完。 */
 async function sendTurn(page, text) {
   await waitForIdle(page)
   const composer = page.locator('div[contenteditable="true"]').last()
@@ -288,7 +285,7 @@ async function openSession(page, workspace) {
   await page.waitForTimeout(4000)
 }
 
-/** 跑一个场景：起 dsh → 两轮对话（可选 help/call）→ 收尾。 */
+/** 跑一个场景：起 dsh → 两轮对话 → 收尾。 */
 async function runScenario({ scenario, args, workspace, artifactDir, browser, proxyUpstream }) {
   const logPath = join(artifactDir, `dsh-web-${scenario}.log`)
   const capturePath = join(artifactDir, `capture-${scenario}.jsonl`)
@@ -317,22 +314,6 @@ async function runScenario({ scenario, args, workspace, artifactDir, browser, pr
     await sendTurn(page, 'say ok')
     await page.screenshot({ path: join(shotDir, 'turn2.png') })
     step('第二轮对话已完成')
-
-    if (scenario === 'on') {
-      await sendTurn(page, '/mcp help mcp__rich__serial_exec')
-      await page.mouse.wheel(0, 2500)
-      await page.waitForTimeout(600)
-      const helpText = await page.locator('body').innerText()
-      evidence.helpText = helpText
-      await page.screenshot({ path: join(shotDir, 'help.png') })
-      step('/mcp help 已执行', helpText.includes('max_bytes') ? '含真实参数 max_bytes' : '未看到真实参数')
-
-      await sendTurn(page, '/mcp call mcp__rich__serial_exec {"session_id":"ses-1","cmd":"ls"}')
-      const callText = await page.locator('body').innerText()
-      evidence.callText = callText
-      await page.screenshot({ path: join(shotDir, 'call.png') })
-      step('/mcp call 已执行', callText.includes('accepted') ? '工具返回 accepted' : '未见工具输出')
-    }
 
     await page.close()
     stopPort(args.port)
@@ -418,8 +399,6 @@ async function main(args) {
     const onBytes = stubTools.reduce((sum, tool) => sum + tool.bytes, 0)
     const fullBytes = fullTools.reduce((sum, tool) => sum + tool.bytes, 0)
     const brokerNames = (last?.tools ?? []).map((tool) => tool.name)
-    const helpText = on.helpText ?? ''
-    const callText = on.callText ?? ''
 
     const checks = [
       ['第一轮仍是完整定义（判定发生在装配时）', fullTools.length === 3 && fullTools.every((tool) => tool.properties > 0)],
@@ -428,8 +407,6 @@ async function main(args) {
       ['短桩描述指向 describe/execute', stubTools.every((tool) => /mcp_describe_tool/.test(tool.description))],
       ['请求里同时有 broker 三工具', ['mcp_search_tools', 'mcp_describe_tool', 'mcp_execute_tool'].every((name) => brokerNames.includes(name))],
       [`短桩体积小于全量的 50%（${onBytes} vs ${fullBytes} 字节）`, fullBytes > 0 && onBytes < fullBytes * 0.5],
-      ['/mcp help 仍给出真实参数表', /max_bytes/.test(helpText)],
-      ['/mcp call 仍能执行', /accepted/.test(callText)],
     ]
     results.push({ scenario: 'on', checks, onBytes, fullBytes, ok: checks.every(([, ok]) => ok) })
     }

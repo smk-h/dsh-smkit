@@ -33,6 +33,9 @@ import { it } from 'node:test'
 const require = createRequire(import.meta.url)
 
 const scratch = mkdtempSync(join(tmpdir(), 'dsh-smkit-openspec-'))
+process.env.HOME = scratch
+process.env.USERPROFILE = scratch
+process.env.DSH_HOME = join(scratch, '.dsh')
 process.on('exit', () => rmSync(scratch, { recursive: true, force: true }))
 
 // Imported from the built host half, the way the other host suites do.

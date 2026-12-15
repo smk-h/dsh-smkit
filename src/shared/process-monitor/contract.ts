@@ -54,7 +54,7 @@ export interface ProcessEntryView {
    * registered wrapper itself and inherited by its descendants (an `npx`
    * shim's node child is the server, not the shim). Deliberately not the
    * registry id — that is a hash by construction, and a row the reader
-   * cannot pronounce cannot be matched against the /mcp picker.
+   * cannot pronounce cannot be matched against the settings page's server names.
    */
   mcpServer?: string
   /** Percent of the machine's whole capacity, or null until two samples exist. */
