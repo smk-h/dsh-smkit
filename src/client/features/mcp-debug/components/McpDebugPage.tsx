@@ -125,6 +125,48 @@ function fromWorkspace(view: WorkspaceServerView, path: string): DebugServer {
   }
 }
 
+/** Normalize a workspace path for cross-platform comparison. */
+function pathKey(path: string): string {
+  return path.replace(/\\/g, '/').replace(/\/+$/, '')
+}
+
+/** Whether two workspace paths name the same directory. */
+function sameWorkspacePath(left: string, right: string): boolean {
+  const a = pathKey(left)
+  const b = pathKey(right)
+  if (a === b) return true
+  const windows = /^[A-Za-z]:/.test(a) || /^[A-Za-z]:/.test(b) || a.includes('\\') || b.includes('\\')
+  return windows && a.toLowerCase() === b.toLowerCase()
+}
+
+/**
+ * Resolve the origin workspace candidate to one of the host's workspaces:
+ * exact path first, then the deepest workspace that contains it (a session's
+ * cwd can be a subdirectory of its workspace).
+ */
+function workspaceForPath(workspaces: readonly WorkspaceView[], candidate: string): string | undefined {
+  if (candidate === '') return undefined
+  const exact = workspaces.find((workspace) => sameWorkspacePath(workspace.path, candidate))
+  if (exact !== undefined) return exact.path
+  const target = pathKey(candidate)
+  const targetLower = target.toLowerCase()
+  let best: string | undefined
+  let bestLength = -1
+  for (const workspace of workspaces) {
+    const base = pathKey(workspace.path)
+    if (base === '') continue
+    const windows = /^[A-Za-z]:/.test(base) || /^[A-Za-z]:/.test(target) || base.includes('\\') || target.includes('\\')
+    const prefix = windows ? base.toLowerCase() : base
+    const value = windows ? targetLower : target
+    if (!value.startsWith(`${prefix}/`)) continue
+    if (base.length > bestLength) {
+      best = workspace.path
+      bestLength = base.length
+    }
+  }
+  return best
+}
+
 /** Narrow the grouped server list to one workspace filter value. */
 function filterGroups(groups: DebugGroup[], filter: string): DebugGroup[] {
   if (filter === ALL_WORKSPACES) return groups
@@ -147,6 +189,8 @@ export function createMcpDebugPage(
   deps: ClientDeps,
   boundT: Translator,
   onBack?: () => void,
+  /** Path of the workspace the reader came from, when the host exposes it. */
+  originWorkspace?: () => string | undefined,
 ): (props: { t?: Translator }) => JSX.Element {
   const { h, react, api } = deps
   const ChevronLeftIcon = createChevronLeftIcon(deps)
@@ -162,10 +206,12 @@ export function createMcpDebugPage(
     // `t`; the closure's is the same function, kept as the fallback a harness
     // that renders the component directly would need.
     const t = props?.t ?? boundT
+    const [originPath] = react.useState<string>(() => originWorkspace?.() ?? '')
 
     const [servers, setServers] = react.useState<ServerView[]>([])
     const [workspaces, setWorkspaces] = react.useState<WorkspaceView[]>([])
-    const [workspaceFilter, setWorkspaceFilter] = react.useState(ALL_WORKSPACES)
+    /** null until the reader picks a workspace explicitly; auto follows originPath. */
+    const [workspaceFilter, setWorkspaceFilter] = react.useState<string | null>(null)
     const [selectedId, setSelectedId] = react.useState('')
     const [query, setQuery] = react.useState('')
     const [toolName, setToolName] = react.useState('')
@@ -219,14 +265,21 @@ export function createMcpDebugPage(
       })),
     ].filter((group) => group.servers.length > 0)
 
-    // A workspace filter value whose workspace disappeared (removed from the
-    // host, or a stale selection after a reload) falls back to everything.
+    // The page opens on the workspace it was opened from when that workspace
+    // is still listed; an explicit pick (including All) wins from then on.
+    // A filter value whose workspace disappeared falls back to everything.
+    const autoWorkspace = workspaceFilter === null ? workspaceForPath(workspaces, originPath) : undefined
+    const requestedFilter = workspaceFilter ?? autoWorkspace ?? ALL_WORKSPACES
+    const activeWorkspace =
+      requestedFilter === ALL_WORKSPACES || requestedFilter === GLOBAL_SCOPE
+        ? undefined
+        : workspaces.find((workspace) => sameWorkspacePath(workspace.path, requestedFilter))
     const workspaceFilterValue =
-      workspaceFilter === ALL_WORKSPACES ||
-      workspaceFilter === GLOBAL_SCOPE ||
-      workspaces.some((workspace) => workspace.path === workspaceFilter)
-        ? workspaceFilter
-        : ALL_WORKSPACES
+      requestedFilter === ALL_WORKSPACES || requestedFilter === GLOBAL_SCOPE
+        ? requestedFilter
+        : activeWorkspace !== undefined
+          ? activeWorkspace.path
+          : ALL_WORKSPACES
     const groups = filterGroups(allGroups, workspaceFilterValue)
     const filteredToWorkspace =
       workspaceFilterValue !== ALL_WORKSPACES && workspaceFilterValue !== GLOBAL_SCOPE

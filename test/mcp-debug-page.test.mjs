@@ -205,11 +205,16 @@ function mount(handler, options = {}) {
         return String(raw).replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match))
       },
     },
-    // The layout service is opt-in in this harness: a case that does not pass
-    // one writes a host without `ctx.layout`, where the back control no-ops.
-    ...(options.layout === undefined
+    // Optional host services reached through reflection (`layout` for the back
+    // control, `uiSession`/`workspaces` for origin-workspace resolution).
+    ...(Object.keys({ ...options.services, ...(options.layout === undefined ? {} : { layout: options.layout }) }).length === 0
       ? {}
-      : { reflect: { get: (name) => (name === 'layout' ? options.layout : undefined) } }),
+      : {
+          reflect: {
+            get: (name) => options.services?.[name] ?? (name === 'layout' ? options.layout : undefined),
+          },
+        }),
+    ...(options.sessions === undefined ? {} : { sessions: options.sessions }),
     slots: {
       inject: (_name, setup) => setup(),
       register: (options, component) => {
@@ -405,6 +410,93 @@ it('filters the server list by workspace from the header picker', async () => {
   option('All').props.onClick()
   await settle()
   assert.deepEqual(groupNames(), ['Global', 'Workspace · alpha', 'Workspace · beta'])
+})
+
+it('opens filtered to the workspace of the current session', async () => {
+  const base = stubFetch()
+  const app = mount(async (path, options) => {
+    if (path === '/workspaces') return response(FILTER_WORKSPACES)
+    return base(path, options)
+  }, {
+    sessions: {
+      list: {
+        getSnapshot: () => ({
+          phase: 'ready',
+          ids: ['sess-beta'],
+          byId: {
+            'sess-beta': { cwd: '/proj/beta', retainedBy: { mainView: 1 } },
+          },
+        }),
+      },
+    },
+    services: {
+      uiSession: { adapter: { current: { getSnapshot: () => ({ key: 'sess-beta' }) } } },
+      workspaces: {
+        list: {
+          getSnapshot: () => ({
+            items: [
+              { workspaceId: 'ws-beta', path: '/proj/beta', title: 'beta', sessionIds: ['sess-beta'] },
+            ],
+          }),
+        },
+      },
+    },
+  })
+  app.render()
+  for (const effect of app.effects) effect()
+  await settle()
+
+  const groupNames = () =>
+    app
+      .render()
+      .nodes.filter((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-servers-group-name')
+      .map((node) => flatten(node))
+  const trigger = () =>
+    app
+      .render()
+      .nodes.find((node) => node.type === 'button' && node.props?.['aria-label'] === 'View workspace')
+
+  assert.deepEqual(groupNames(), ['Workspace · beta'], 'the originating workspace is selected from the start')
+  assert.match(flatten(trigger()), /beta/, 'the picker shows the originating workspace')
+
+  // An explicit "全部" wins from then on.
+  trigger().props.onClick()
+  const all = app
+    .render()
+    .nodes.find(
+      (node) => node.type === 'button' && node.props?.role === 'option' && flatten(node).trim() === 'All',
+    )
+  all.props.onClick()
+  await settle()
+  assert.deepEqual(groupNames(), ['Global', 'Workspace · alpha', 'Workspace · beta'])
+})
+
+it('falls back to the session cwd when no workspace service is present', async () => {
+  const base = stubFetch()
+  const app = mount(async (path, options) => {
+    if (path === '/workspaces') return response(FILTER_WORKSPACES)
+    return base(path, options)
+  }, {
+    sessions: {
+      list: {
+        getSnapshot: () => ({
+          phase: 'ready',
+          ids: ['sess-sub'],
+          byId: {
+            'sess-sub': { cwd: '/proj/alpha/child', retainedBy: { mainView: 1 } },
+          },
+        }),
+      },
+    },
+  })
+  app.render()
+  for (const effect of app.effects) effect()
+  await settle()
+  const groupNames = app
+    .render()
+    .nodes.filter((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-servers-group-name')
+    .map((node) => flatten(node))
+  assert.deepEqual(groupNames, ['Workspace · alpha'], 'a cwd nested under a workspace resolves to it')
 })
 
 it('sends the form as one arguments object and renders the answer', async () => {

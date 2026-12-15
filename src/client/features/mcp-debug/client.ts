@@ -62,7 +62,62 @@ export const mcpDebugFeature: ClientFeature = {
         | undefined
       layout?.selectPanel?.(null)
     }
-    const Page = createMcpDebugPage(deps, t, backToConversation)
+    // Which workspace the reader came from: the page opens filtered to the
+    // current session's workspace when the host exposes it. Read once when the
+    // page mounts (clicking a rail entry mounts it; returning to a session
+    // unmounts it), through optional services so older hosts fall back to All.
+    const originWorkspace = (): string | undefined => {
+      try {
+        const list = ctx.sessions?.list?.getSnapshot()
+        if (list === undefined) return undefined
+        const byId = (list.byId ?? {}) as Record<
+          string,
+          { cwd?: string; retainedBy?: Record<string, number | undefined> }
+        >
+        let sessionId: string | undefined
+        try {
+          const uiSession = ctx.reflect?.get('uiSession') as
+            | { adapter?: { current?: { getSnapshot?(): { key?: unknown } } } }
+            | undefined
+          const key = uiSession?.adapter?.current?.getSnapshot?.()?.key
+          if (typeof key === 'string' && key !== '') sessionId = key
+        } catch {
+          // Host without uiSession: fall back to the main-view retention below.
+        }
+        if (sessionId === undefined) {
+          sessionId = Object.keys(byId).find((id) => (byId[id]?.retainedBy?.mainView ?? 0) > 0)
+        }
+        try {
+          const workspaces = ctx.reflect?.get('workspaces') as
+            | {
+                list?: {
+                  getSnapshot?(): {
+                    items?: readonly { path?: string; sessionIds?: readonly string[] }[]
+                  }
+                }
+              }
+            | undefined
+          const items = workspaces?.list?.getSnapshot?.()?.items ?? []
+          if (sessionId !== undefined) {
+            const owner = items.find(
+              (item) => Array.isArray(item.sessionIds) && item.sessionIds.includes(sessionId!),
+            )
+            if (typeof owner?.path === 'string' && owner.path !== '') return owner.path
+          }
+        } catch {
+          // Host without the workspaces service: the session's cwd still matches.
+        }
+        if (sessionId !== undefined) {
+          const cwd = byId[sessionId]?.cwd
+          if (typeof cwd === 'string' && cwd !== '') return cwd
+        }
+        const retained = Object.values(byId).find((entry) => (entry?.retainedBy?.mainView ?? 0) > 0)
+        return typeof retained?.cwd === 'string' && retained.cwd !== '' ? retained.cwd : undefined
+      } catch {
+        return undefined
+      }
+    }
+    const Page = createMcpDebugPage(deps, t, backToConversation, originWorkspace)
     const BugIcon = createBugIcon(deps)
 
     /** Whether the shell has declared the seat, and what we put in it. */
