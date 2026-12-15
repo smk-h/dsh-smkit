@@ -267,8 +267,7 @@ function panelBox(rect: AnchorRect, node: HTMLElement): PanelBox {
   // last of them — so a panel stopping at this button's own right edge leaves
   // the rest of that run sticking out past the panel it just opened, and the
   // panel itself floating in the middle of the pane with nothing to line up
-  // with. The pane's own corner is where it belongs, which is the boundary the
-  // palette panel uses for exactly this reason: taken from the header the
+  // with. The pane's own corner is where it belongs: taken from the header the
   // control is seated in, and from the clip boundary — where the panel would
   // have to stop anyway — on a host that gives this control no header.
   const column = node.closest('header')

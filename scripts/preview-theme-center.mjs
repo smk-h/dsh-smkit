@@ -1,11 +1,10 @@
 /**
  * Visual smoke test for the merged theme center: one page carrying the REAL
- * shipped `row.css` and `palette.css` (read verbatim from `src/`), the 18 cards
- * rendered exactly as `ThemeCenterRow` renders them, the palette panel rendered
- * exactly as `PalettePanel` renders it, and a mock shell that proves the
- * migrated skins still paint.
+ * shipped `row.css` (read verbatim from `src/`), the cards rendered exactly as
+ * `ThemeCenterRow` renders them, and a mock shell that proves the migrated
+ * skins still paint.
  *
- * Three things it exists to make visible, because none is provable by a unit
+ * Two things it exists to make visible, because none is provable by a unit
  * test:
  *
  * 1. **The card.** The markup is transcribed from the component — day panel,
@@ -19,16 +18,8 @@
  *    sheet swapped into one `<style>` element — and prints the computed colors
  *    it can read back, so a silently-unmatched selector would show as an
  *    unpainted rail or a wrong fill instead of a plausible page.
- * 3. **The palette's start values.** The panel claims every slider starts on the
- *    color the element has right now; this page resolves the same registry
- *    through the same probe (`color: var(--token, fallback)`, computed value read
- *    back) and prints the raw result for all eighteen tokens, live, as the theme
- *    and the day/night attribute move. A token that resolved to nothing would
- *    print its fallback and be visible as such.
  *
- * The registry and the labels are parsed out of the real `palette.ts` and
- * `i18n/zh.ts` rather than retyped, so a token added to the panel shows up here
- * without an edit.
+ * The labels are parsed out of the real `i18n/zh.ts` rather than retyped.
  *
  * Run: node scripts/preview-theme-center.mjs   → prints the page it wrote
  */
@@ -43,7 +34,6 @@ const CENTER = `${ROOT}/src/client/features/theme-center`
 const read = (relative) => readFileSync(`${CENTER}/${relative}`, 'utf8')
 
 const ROW_CSS = read('style/row.css')
-const PALETTE_CSS = read('style/palette.css')
 /** The metadata list joined with each theme's own sheet, the way
  * `themes.data.ts` joins them: the rules live in `themes/<id>.css`. */
 const THEMES = JSON.parse(read('themes.data.json')).map((theme) => ({
@@ -53,24 +43,7 @@ const THEMES = JSON.parse(read('themes.data.json')).map((theme) => ({
 
 const OUT = join(tmpdir(), 'dsh-smkit-theme-center.html')
 
-/* ------------------------------------------------- the panel's own registry */
-
-/** The groups and their items, in panel order, out of `palette.ts` itself. */
-function readRegistry() {
-  const source = read('palette.ts')
-  const groups = []
-  const groupPattern = /labelKey:\s*'(group\w+)',\s*items:\s*\[([\s\S]*?)\n {4}\]/g
-  for (const match of source.matchAll(groupPattern)) {
-    const items = [...match[2].matchAll(/token:\s*'([^']+)',\s*labelKey:\s*'(\w+)',\s*fallback:\s*'([^']+)'/g)].map(
-      (item) => ({ token: item[1], labelKey: item[2], fallback: item[3] }),
-    )
-    groups.push({ labelKey: match[1], items })
-  }
-  if (groups.length === 0) throw new Error('palette.ts: no groups parsed')
-  return groups
-}
-
-/** The Chinese copy for the keys above, out of `i18n/zh.ts`. */
+/** The Chinese copy for the card sample keys, out of `i18n/zh.ts`. */
 function readLabels() {
   const out = {}
   for (const match of read('i18n/zh.ts').matchAll(/^\s{2}([A-Za-z_][\w-]*):\s*"([^"]*)",$/gm)) {
@@ -79,7 +52,6 @@ function readLabels() {
   return out
 }
 
-const REGISTRY = readRegistry()
 const LABELS = readLabels()
 
 /* ------------------------------------------------------------------- page */
@@ -190,40 +162,6 @@ const shellOptions = THEMES.map(
     `<option value="${theme.id}"${theme.id === 'zcode' ? ' selected' : ''}>${theme.id}${MIGRATED.includes(theme.id) ? '  ← migrated' : ''}</option>`,
 ).join('')
 
-/** The panel's markup, with the first row's sliders unfolded so a slider is on
- * screen. The values are placeholders: the script fills every swatch and every
- * readout from the live probe. */
-const panelGroups = REGISTRY.map((group, groupIndex) => {
-  const rows = group.items
-    .map(
-      (item, itemIndex) => `
-      <div class="smkit-theme-palette-row">
-        <button type="button" class="smkit-theme-palette-row-head">
-          <span class="smkit-theme-palette-swatch" data-swatch="${item.token}"></span>
-          <span class="smkit-theme-palette-label">${LABELS[item.labelKey] ?? item.labelKey}</span>
-          <span class="smkit-theme-palette-hex" data-hex="${item.token}"></span>
-        </button>
-        ${
-          groupIndex === 0 && itemIndex === 0
-            ? `<div class="smkit-theme-palette-sliders">
-            <label class="smkit-theme-palette-slider"><span class="smkit-theme-palette-slider-label">色相</span>
-              <input type="range" min="0" max="360" step="1" value="0" data-slider="${item.token}:h">
-              <span class="smkit-theme-palette-slider-value" data-value="${item.token}:h">0</span></label>
-            <label class="smkit-theme-palette-slider"><span class="smkit-theme-palette-slider-label">饱和</span>
-              <input type="range" min="0" max="100" step="1" value="0" data-slider="${item.token}:s">
-              <span class="smkit-theme-palette-slider-value" data-value="${item.token}:s">0</span></label>
-            <label class="smkit-theme-palette-slider"><span class="smkit-theme-palette-slider-label">明度</span>
-              <input type="range" min="0" max="100" step="1" value="0" data-slider="${item.token}:l">
-              <span class="smkit-theme-palette-slider-value" data-value="${item.token}:l">0</span></label>
-          </div>`
-            : ''
-        }
-      </div>`,
-    )
-    .join('')
-  return `<details class="smkit-theme-palette-group" open><summary class="smkit-theme-palette-group-head">${LABELS[group.labelKey] ?? group.labelKey}</summary>${rows}</details>`
-}).join('')
-
 const html = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -233,7 +171,6 @@ const html = `<!doctype html>
 <style>${TOKEN_STUBS}${PAGE_CSS}</style>
 <style id="smkit-theme-active-style"></style>
 <style>${ROW_CSS}</style>
-<style>${PALETTE_CSS}</style>
 <style>${THEME_CSS}</style>
 </head>
 <body>
@@ -282,31 +219,9 @@ const html = `<!doctype html>
     <div class="report" id="report"></div>
   </div>
 
-  <div class="panel">
-    <h2>三 · 调色板读取验证（真实 palette.css + 真实探测读取路径）</h2>
-    <p class="note" style="padding:0 0 10px">下表每一行都由 <b>color: var(--token, fallback)</b> 的探测元素读回计算值：左列是元素当前实际颜色，右列是面板滑块会显示的 HSL。切换上方主题或用「切换夜间」，两列都会跟着变 —— 说明滑块起点来自元素本身，而不是一份写死的表。</p>
-    <!-- The real rule is position:fixed (the panel floats over the shell);
-         inline here it has to sit in flow, so this one declaration is
-         neutralized on the element and every other rule of palette.css still
-         does its job. Inline beats the class no matter the sheet order. -->
-    <div class="smkit-theme-palette-panel" style="position:static;top:auto;right:auto;bottom:auto;max-height:none">
-      <div class="smkit-theme-palette-head">
-        <span class="smkit-theme-palette-title">调色板</span>
-        <button type="button" class="smkit-theme-palette-close">×</button>
-      </div>
-      <div class="smkit-theme-palette-groups">${panelGroups}</div>
-      <div class="smkit-theme-palette-foot">
-        <button type="button" class="smkit-theme-palette-save">保存</button>
-        <button type="button" class="smkit-theme-palette-reset">重置</button>
-      </div>
-    </div>
-    <table class="readout"><thead><tr><th class="sw"></th><th>token</th><th>元素实际计算值</th><th>滑块 HSL</th></tr></thead><tbody id="readout"></tbody></table>
-  </div>
-
 </div>
 <script>
   var THEMES = ${JSON.stringify(THEMES.map(({ id, css }) => ({ id, css })))};
-  var REGISTRY = ${JSON.stringify(REGISTRY)};
   var styleEl = document.getElementById('smkit-theme-active-style');
 
   // The applier, reduced to what a preview needs: the attribute on the body and
@@ -323,66 +238,7 @@ const html = `<!doctype html>
     refresh();
   }
 
-  /* --- the read path, mirroring palette.ts's probe ------------------------ */
-
-  var probe = null;
-  function readTokenColor(token, fallback) {
-    if (!probe) {
-      probe = document.createElement('div');
-      probe.style.display = 'none';
-      document.body.appendChild(probe);
-    }
-    probe.style.color = 'var(' + token + ', ' + fallback + ')';
-    var resolved = getComputedStyle(probe).color;
-    probe.style.color = '';
-    return resolved;
-  }
-
-  function rgbToHsl(value) {
-    var m = /^rgba?\\(([^)]+)\\)$/i.exec(value.trim());
-    if (!m) return null;
-    var parts = m[1].split(/[\\s,\\/]+/).filter(function (p) { return p !== ''; });
-    var rgb = parts.slice(0, 3).map(function (p) {
-      return p.indexOf('%') >= 0 ? (parseFloat(p) / 100) * 255 : parseFloat(p);
-    });
-    var r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
-    var max = Math.max(r, g, b), min = Math.min(r, g, b);
-    var l = (max + min) / 2, h = 0, s = 0;
-    if (max !== min) {
-      var span = max - min;
-      s = l > 0.5 ? span / (2 - max - min) : span / (max + min);
-      if (max === r) h = ((g - b) / span + (g < b ? 6 : 0)) * 60;
-      else if (max === g) h = ((b - r) / span + 2) * 60;
-      else h = ((r - g) / span + 4) * 60;
-    }
-    return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
-  }
-
   function refresh() {
-    var tbody = document.getElementById('readout');
-    var html = '';
-    REGISTRY.forEach(function (group) {
-      group.items.forEach(function (item) {
-        var raw = readTokenColor(item.token, item.fallback);
-        var hsl = rgbToHsl(raw);
-        var text = hsl ? (hsl.h + '° / ' + hsl.s + '% / ' + hsl.l + '%') : '无法解析 → 用 fallback';
-        html += '<tr><td class="sw"><i style="background:' + raw + '"></i></td><td>' + item.token + '</td><td>' + raw + '</td><td>' + text + '</td></tr>';
-        var swatch = document.querySelector('[data-swatch="' + item.token + '"]');
-        var hex = document.querySelector('[data-hex="' + item.token + '"]');
-        if (swatch) swatch.style.background = raw;
-        if (hex) hex.textContent = hsl ? ('hsl ' + hsl.h + ' ' + hsl.s + '% ' + hsl.l + '%') : '—';
-        if (hsl) {
-          ['h', 's', 'l'].forEach(function (channel) {
-            var slider = document.querySelector('[data-slider="' + item.token + ':' + channel + '"]');
-            var value = document.querySelector('[data-value="' + item.token + ':' + channel + '"]');
-            if (slider) slider.value = hsl[channel];
-            if (value) value.textContent = hsl[channel];
-          });
-        }
-      });
-    });
-    tbody.innerHTML = html;
-
     var cs = function (selector, property) {
       var el = document.querySelector(selector);
       return el ? getComputedStyle(el)[property] : '(missing)';
@@ -414,6 +270,4 @@ const html = `<!doctype html>
 
 writeFileSync(OUT, html)
 console.log(`written ${OUT}`)
-console.log(
-  `${THEMES.length} cards · migrated: ${MIGRATED.join(', ')} · readout: ${REGISTRY.reduce((n, g) => n + g.items.length, 0)} tokens in ${REGISTRY.length} groups`,
-)
+console.log(`${THEMES.length} cards · migrated: ${MIGRATED.join(', ')}`)

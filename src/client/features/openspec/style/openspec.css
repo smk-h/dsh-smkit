@@ -152,9 +152,9 @@
 }
 
 /* The one seat in the row that acts on the panel rather than on the store, so
- * it is inked as a dismissal rather than as an action: the secondary colour the
- * palette panel's own cross wears (`theme-center/style/palette.css`), keeping
- * the row's primary ink for the buttons that change something on disk. */
+ * it is inked as a dismissal rather than as an action: the secondary colour a
+ * dialog's close button wears, keeping the row's primary ink for the buttons
+ * that change something on disk. */
 .smkit-spec-openspec-close {
   color: var(--dsw-alias-label-secondary);
 }

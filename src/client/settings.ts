@@ -83,9 +83,8 @@ export const settingsFeature: ClientFeature = {
   // The seated pages' own dictionaries — except the notify page's, which the
   // notify feature itself registers on mount: their panels still read their
   // copy through their own namespace, so this section only binds what it
-  // seats. Theme is not among them — it seats no panel here, and
-  // the row and the palette control that carry it register their own namespace
-  // from the theme-center feature itself.
+  // seats. Theme is not among them — it seats no panel here, and the row that
+  // carries it registers its own namespace from the theme-center feature itself.
   extraLocales: [
     { namespace: 'mcp', zh: MCP_LOCALE_ZH, en: MCP_LOCALE_EN },
     { namespace: 'skills', zh: SKILLS_LOCALE_ZH, en: SKILLS_LOCALE_EN },
@@ -111,10 +110,9 @@ export const settingsFeature: ClientFeature = {
     // claims the `mcp-manager` seat id — registers under an id of its own.
     const upstream = upstreamMcpManagerPresent()
     const sectionId = upstream ? STANDDOWN_SECTION_ID : SECTION_ID
-    // The theme is not this feature's any more: its row, its palette control,
-    // the restoring effect and the override layer all live in the theme-center
-    // feature, which knows about none of the pages below. What is left here is
-    // this section's own seat.
+    // The theme is not this feature's any more: its row and the restoring
+    // effect live in the theme-center feature, which knows about none of the
+    // pages below. What is left here is this section's own seat.
     // Hosts before 0.2.2 project only `id`, `order` and `label` out of a
     // section registration and pick each row's glyph from a closed list of
     // built-in ids, so the row is marked and the stylesheet paints the glyph

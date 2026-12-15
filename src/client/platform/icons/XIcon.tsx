@@ -9,9 +9,8 @@
  *
  * Shared for the same reason the magnifier is (`Icon.tsx` owns that convention):
  * more than one section draws it, and it means the same thing in each — the
- * filter boxes' clear button, a dialog's close button, the palette panel's.
- * Naming it for the glyph rather than for one of those acts is what lets one
- * file serve all of them.
+ * filter boxes' clear button and a dialog's close button. Naming it for the
+ * glyph rather than for one of those acts is what lets one file serve both.
  */
 
 import { createIcon, type IconFactory } from './Icon'

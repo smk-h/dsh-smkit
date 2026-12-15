@@ -333,9 +333,6 @@ it('registers a balanced dictionary per namespace, with effect cleanup and every
     // The theme center's mount-time half: the swap element, the saved mode and
     // theme, and the programmatic API — all before the settings row renders.
     'smkit: theme-center/restore',
-    // And the layer above it: the palette panel's saved color edits, which must
-    // survive a theme switch and so ride an effect of their own.
-    'smkit: theme-center/palette overrides',
     // The other axis out: the card workbench skin, restored at mount onto an
     // attribute of its own so it survives whatever the theme does.
     'smkit: theme-center/workbench',

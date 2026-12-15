@@ -54,9 +54,9 @@
  * ZCode's day and night are two entries rather than one sheet with two blocks.
  *
  * Everything else is unchanged from the first revision: the state lives at
- * module level behind a pub/sub so the settings row and the palette panel read
- * the same truth, and the programmatic API (`window.smkitTheme`, the
- * `smkitTheme` service) drives that state rather than a copy of it.
+ * module level behind a pub/sub so the settings row reads the truth, and the
+ * programmatic API (`window.smkitTheme`, the `smkitTheme` service) drives that
+ * state rather than a copy of it.
  */
 
 import { THEMES, type ThemeDef } from './themes.data'
@@ -88,9 +88,9 @@ export interface ThemeCenterApi {
 
 /**
  * The body attribute the structural sheet (`style/zcode-cards.css`) is scoped
- * on, exported because three other places have to name it and must not disagree
- * about it: this module's own writers, the `MutationObserver` the settings row
- * hangs on the body, and the palette panel's anchor watcher.
+ * on, exported because this module's writers and the `MutationObserver` the
+ * settings row hangs on the body have to name it and must not disagree about
+ * it.
  *
  * It no longer selects a *palette* — the shell does that — only the rules that
  * ride a theme without being one.
@@ -153,25 +153,6 @@ let layerDispose: (() => void) | null = null
 
 const listeners = new Set<() => void>()
 
-/**
- * The layers that have to sit *above* the theme's own colors, restacked whenever
- * this one moves — the palette edits, in practice (`overrides.ts`).
- *
- * The registry orders its layers by a monotonic sequence handed out per stack
- * call, so replacing the color layer gives it the newest sequence, and the next
- * composition would paint it over the user's saved edits — the theme would
- * quietly overwrite the very colors that were tuned on top of it. Letting the
- * layers above stack again, *after* this one, restores the order they are meant
- * to have. One subscriber throwing must not cost the others, hence the guard.
- */
-const aboveLayers = new Set<() => void>()
-
-/** Watch for the color layer moving; the return value unsubscribes. */
-export function onThemeLayerRestacked(fn: () => void): () => void {
-  aboveLayers.add(fn)
-  return () => aboveLayers.delete(fn)
-}
-
 function notify(): void {
   for (const fn of [...listeners]) {
     try {
@@ -200,8 +181,8 @@ export function themeAvailable(): boolean {
 
 /**
  * The theme in force, or null under the shell's own palettes. Split out so the
- * row and the palette panel read one shape, and so the id cannot fall out of
- * step with the table it names.
+ * row reads one shape, and so the id cannot fall out of step with the table it
+ * names.
  */
 export function activeTheme(): ThemeDef | null {
   if (activeId === null) return null
@@ -239,13 +220,12 @@ function refresh(): void {
 }
 
 /**
- * Stack one token override layer through the shell's registry — the palette
- * panel's edits, and the colors of the theme itself. Answers a no-op disposer on
- * a composition without a registry, so callers need no null check: the edits
- * then simply do not paint, which is the same outcome as a theme that cannot be
- * switched.
+ * Stack one token override layer through the shell's registry — the colors of
+ * the theme itself. Answers a no-op disposer on a composition without a
+ * registry, so callers need no null check: the theme then simply does not
+ * paint, which is the same outcome as a theme that cannot be switched.
  */
-export function overrideTokens(
+function overrideTokens(
   source: string,
   tokens: Readonly<Record<string, { light: string; dark: string }>>,
 ): () => void {
@@ -254,7 +234,7 @@ export function overrideTokens(
     return runtime.overrideTokens(source, tokens)
   } catch {
     // A registry that refuses the layer (a malformed pair, an older shell)
-    // costs the edits, not the client entry.
+    // costs the theme, not the client entry.
     return () => {}
   }
 }
@@ -277,15 +257,6 @@ function stackThemeLayer(): void {
   for (const [token, value] of Object.entries(theme.tokens)) pairs[token] = { light: value, dark: value }
   if (Object.keys(pairs).length === 0) return
   layerDispose = overrideTokens(LAYER_SOURCE, pairs)
-  // The layer above (the palette edits) has just been outranked in sequence
-  // order; let it stack again so it keeps the position it is meant to hold.
-  for (const fn of [...aboveLayers]) {
-    try {
-      fn()
-    } catch {
-      // A layer that cannot restack loses its place, not the theme.
-    }
-  }
 }
 
 /**
@@ -454,7 +425,6 @@ export function registerThemeCenter(ctx: ClientContext): void {
         }
         layerDispose?.()
         layerDispose = null
-        aboveLayers.clear()
         runtime = null
         activeId = null
         listeners.clear()

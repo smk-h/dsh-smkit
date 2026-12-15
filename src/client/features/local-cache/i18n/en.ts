@@ -13,7 +13,7 @@ export const LOCAL_CACHE_LOCALE_EN: LocaleDict = {
   intro:
     "dsh records this browser's share of the interface state: how the sidebar's workspaces expand and order, each page's view preferences, and input drafts that were never sent. After dsh changes version, what the old version recorded can disagree with the new one — at worst a whole region of the interface (the workspace and session list on the left, for instance) renders blank.",
   scope:
-    'The cards tagged "Will clear" above are the whole of what clearing removes — only keys starting with dsh. This plugin\'s own settings (smkit: — theme, palette colors, language) and every other entry on the site stay put. The page reloads when clearing finishes.',
+    'The cards tagged "Will clear" above are the whole of what clearing removes — only keys starting with dsh. This plugin\'s own settings (smkit: — theme, language) and every other entry on the site stay put. The page reloads when clearing finishes.',
   catSessionState: 'dsh session state',
   catSessionStateDesc: 'Per-conversation drafts and view records; clearing loses the drafts.',
   catCurrentSession: 'dsh current session',
@@ -23,7 +23,7 @@ export const LOCAL_CACHE_LOCALE_EN: LocaleDict = {
   catDshOther: 'other dsh entries',
   catDshOtherDesc: 'Other entries dsh recorded; cleared all the same.',
   catSmkit: 'This plugin\'s settings',
-  catSmkitDesc: 'Theme, palette colors, language — clearing never touches these.',
+  catSmkitDesc: 'Theme, language — clearing never touches these.',
   catOther: 'Other data',
   catOtherDesc: 'Everything else on this address; clearing never touches it.',
   itemCount: '{count} items',
@@ -40,7 +40,6 @@ export const LOCAL_CACHE_LOCALE_EN: LocaleDict = {
   descOther: 'Other local state dsh recorded.',
   descSmkitTheme: "The theme id the theme center currently has applied.",
   descSmkitMode: "The theme center's display-mode choice (auto / light / dark).",
-  descSmkitColors: 'The color overrides saved from the palette.',
   descSmkitOther: "Other settings this plugin recorded.",
   descSiteOther: 'Data that is neither dsh\'s nor this plugin\'s; clearing never touches it.',
   tableEmpty: 'Nothing recorded at all right now.',

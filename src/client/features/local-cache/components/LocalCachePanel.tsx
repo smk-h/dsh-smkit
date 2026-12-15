@@ -14,16 +14,16 @@
  * full — every entry, not just the cleanable ones — sorted into categories by
  * key shape: the dsh stores that clearing removes (session state, the current
  * session, the sidebar view preferences, anything else under `dsh.`), the
- * plugin's own settings under `smkit:` (theme, palette colors, language), and
- * whatever else the site holds. Each card is named, counted, and tagged with
- * its cleanup scope (`tagClean` / `tagKeep`), so the scope is a thing the
- * reader sees rather than takes on faith; expanding a card opens the table of
- * its keys and values, with a plain-words line per key. Patterns, not literal
- * names, drive both the grouping and the descriptions — session ids and
- * version suffixes move.
+ * plugin's own settings under `smkit:` (theme, language), and whatever else
+ * the site holds. Each card is named, counted, and tagged with its cleanup
+ * scope (`tagClean` / `tagKeep`), so the scope is a thing the reader sees
+ * rather than takes on faith; expanding a card opens the table of its keys
+ * and values, with a plain-words line per key. Patterns, not literal names,
+ * drive both the grouping and the descriptions — session ids and version
+ * suffixes move.
  *
  * Scope is the `dsh.` prefix alone, the same filter the table's clean cards
- * show: this plugin's keys (`smkit:`) survive — a palette the user saved is
+ * show: this plugin's keys (`smkit:`) survive — a preference the user saved is
  * not cache — and so does everything else on the origin.
  *
  * The cards read storage once per mount. The section renders only the active
@@ -139,14 +139,13 @@ function categorize(entries: CacheEntry[]): CacheBucket[] {
  * by shape, not by literal name, and stays correct as sessions come and go. */
 function describeKey(
   key: string,
-): 'descCurrentSession' | 'descSessionState' | 'descWorkspaceView' | 'descOther' | 'descSmkitTheme' | 'descSmkitMode' | 'descSmkitColors' | 'descSmkitOther' | 'descSiteOther' {
+): 'descCurrentSession' | 'descSessionState' | 'descWorkspaceView' | 'descOther' | 'descSmkitTheme' | 'descSmkitMode' | 'descSmkitOther' | 'descSiteOther' {
   if (key === 'dsh.sessions.current') return 'descCurrentSession'
   if (key.startsWith('dsh.conversation.session-')) return 'descSessionState'
   if (key.startsWith('dsh.workspace.view.')) return 'descWorkspaceView'
   if (key.startsWith(DSH_KEY_PREFIX)) return 'descOther'
   if (key === 'smkit:theme') return 'descSmkitTheme'
   if (key === 'smkit:theme-mode') return 'descSmkitMode'
-  if (key === 'smkit:theme-colors') return 'descSmkitColors'
   if (key.startsWith('smkit:')) return 'descSmkitOther'
   return 'descSiteOther'
 }

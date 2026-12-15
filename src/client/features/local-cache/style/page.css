@@ -41,7 +41,7 @@
 }
 
 /* The category cards, drawn after the shell's own expandable cards: the
- * surface recipe is the palette panel's (layer-1 fill, level-2 hairline,
+ * surface recipe is the shared settings card's (layer-1 fill, level-2 hairline,
  * 12px corners), the heading is a title-over-description pair, and the
  * shared caret sits collapsed pointing right and turns a clockwise quarter
  * into pointing down when the card opens — the same motion the MCP page's
