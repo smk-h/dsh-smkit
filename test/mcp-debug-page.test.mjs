@@ -377,6 +377,24 @@ it('changes only the clicked server action while it is in flight', async () => {
     .nodes.find((node) => String(node.props?.className ?? '').includes('smkit-mcpdebug-servers-action-spin'))
   assert.ok(spin, 'a rotating arc renders inside the button')
   assert.match(String(spin.props.className), /smkit-ui-spin/)
+
+  // The row previews "Connecting" with a spinning status arc from the click,
+  // just like the settings page's preview while a restart is in flight.
+  const row = () =>
+    app
+      .render()
+      .nodes.find((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-servers-row')
+  assert.match(flatten(row()), /Connecting/, 'the row switches to the connecting status')
+  const dot = () =>
+    app
+      .render()
+      .nodes.find((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-servers-dot')
+  assert.equal(dot().props['data-smkit-status'], 'connecting')
+  assert.equal(dot().props['data-smkit-spin'], 'true')
+  const dotSpin = app
+    .render()
+    .nodes.find((node) => String(node.props?.className ?? '').includes('smkit-mcpdebug-servers-dot-spin'))
+  assert.ok(dotSpin, 'the transient status dot renders a spinning arc')
   assert.equal(Boolean(button('Disconnect').props.disabled), false, 'the sibling action does not dim')
   assert.equal(button('Refresh').props.disabled, undefined, 'the header refresh does not dim')
 
@@ -386,6 +404,8 @@ it('changes only the clicked server action while it is in flight', async () => {
   assert.equal(Boolean(button('Restart').props.disabled), false, 'the action returns to normal when done')
   assert.equal(button('Restart').props['data-smkit-busy'], undefined)
   assert.equal(button('Restart').props['data-smkit-pending'], undefined)
+  assert.equal(dot().props['data-smkit-status'], 'connected', 'the poll settles the preview back to connected')
+  assert.equal(dot().props['data-smkit-spin'], undefined)
 })
 
 it('filters the server list by workspace from the header picker', async () => {

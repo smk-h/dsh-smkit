@@ -129,6 +129,21 @@
   background: var(--dsw-alias-state-error-primary);
 }
 
+/* A connection in transition draws as a spinning arc in the same colour the
+ * settled dot would take, matching the settings page's status pills. */
+.smkit-mcpdebug-servers-dot[data-smkit-spin='true'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  background: transparent;
+}
+
+.smkit-mcpdebug-servers-dot[data-smkit-spin='true'] > .smkit-mcpdebug-servers-dot-spin {
+  color: var(--dsw-alias-state-business-primary);
+}
+
 .smkit-mcpdebug-servers-name {
   flex: 1 1 auto;
   min-width: 0;

@@ -27,6 +27,7 @@ import { createServerColumn } from './ServerColumn'
 import { createToolColumn } from './ToolColumn'
 import { createToolDetail, type ParamMode } from './ToolDetail'
 import { buildArguments, fieldsOf, parseRawArguments, seedArguments } from '../schema'
+import { isTransientStatus } from '../status'
 import type { ClientDeps, Translator } from '../../../platform/types'
 import type { IconSelectClasses } from '../../../platform/ui/IconSelect'
 import type { LocalRefusal } from '../schema'
@@ -36,6 +37,7 @@ import type {
   DebugNotificationView,
   DebugServer,
   HistoryRow,
+  ServerStatus,
   ServerView,
   ToolView,
   WorkspaceServerView,
@@ -79,6 +81,14 @@ const WORKSPACE_PICKER_CLASSES: IconSelectClasses = {
   root: 'smkit-mcpdebug-page-workspace-picker',
   trigger: 'smkit-mcpdebug-page-workspace-trigger',
   label: 'smkit-mcpdebug-page-workspace-value',
+}
+
+/** Optimistic status shown for one server between a click and fresh poll data. */
+interface StatusPreview {
+  status: ServerStatus
+  at: number
+  /** True while the action request is still in flight: polls must not retire it. */
+  hold: boolean
 }
 
 /** The last path segment of a workspace, or the path itself when there is none. */
@@ -229,15 +239,54 @@ export function createMcpDebugPage(
     const [notifications, setNotifications] = react.useState<DebugNotificationView[]>([])
     /** Which server action is in flight, so only that control changes appearance. */
     const [actionBusy, setActionBusy] = react.useState<'restart' | 'stop' | null>(null)
+    /** Click-time status overlays until a fresh poll observes the server settle. */
+    const [statusPreviews, setStatusPreviews] = react.useState<Map<string, StatusPreview>>(new Map())
 
     const refreshAll = react.useCallback(() => {
+      const requestedAt = Date.now()
       Promise.all([api('/servers'), api('/workspaces')])
         .then(([serversResult, workspacesResult]) => {
-          if (serversResult.ok) setServers(serversResult.body.servers ?? [])
-          if (workspacesResult.ok) setWorkspaces(workspacesResult.body.workspaces ?? [])
+          const nextServers = serversResult.ok ? serversResult.body.servers ?? [] : undefined
+          const nextWorkspaces = workspacesResult.ok ? workspacesResult.body.workspaces ?? [] : undefined
+          if (nextServers !== undefined) setServers(nextServers)
+          if (nextWorkspaces !== undefined) setWorkspaces(nextWorkspaces)
+          if (nextServers === undefined && nextWorkspaces === undefined) return
+          // Retire a preview only after the action request settled and a poll
+          // requested after the preview sees this server in a settled status.
+          setStatusPreviews((previews) => {
+            if (previews.size === 0) return previews
+            const next = new Map(previews)
+            const retire = (server: { id?: unknown; status?: unknown }): void => {
+              if (typeof server.id !== 'string' || typeof server.status !== 'string') return
+              const preview = next.get(server.id)
+              if (preview === undefined || preview.hold || requestedAt < preview.at) return
+              if (!isTransientStatus(server.status)) next.delete(server.id)
+            }
+            for (const server of nextServers ?? []) retire(server)
+            for (const workspace of nextWorkspaces ?? []) {
+              for (const server of workspace.servers ?? []) retire(server)
+            }
+            return next.size === previews.size ? previews : next
+          })
         })
         .catch(() => {})
     }, [])
+
+    /** Overlay a click-time preview status onto one polled server status. */
+    const statusOf = (id: string, status: ServerStatus): ServerStatus =>
+      statusPreviews.get(id)?.status ?? status
+    const previewStatus = (id: string, status: ServerStatus): void => {
+      setStatusPreviews((previews) =>
+        new Map(previews).set(id, { status, at: Date.now(), hold: true }),
+      )
+    }
+    const releasePreview = (id: string): void => {
+      setStatusPreviews((previews) => {
+        const current = previews.get(id)
+        if (current === undefined || !current.hold) return previews
+        return new Map(previews).set(id, { ...current, hold: false })
+      })
+    }
 
     const refreshNotifications = react.useCallback((id: string) => {
       if (id === '') return
@@ -258,11 +307,17 @@ export function createMcpDebugPage(
     // middle line for a server in the global tier. The workspace headings carry
     // their own prefix for the same reason.
     const allGroups: DebugGroup[] = [
-      { label: t('groupGlobal'), path: '', servers: servers.map(fromGlobal) },
+      {
+        label: t('groupGlobal'),
+        path: '',
+        servers: servers.map((view) => fromGlobal({ ...view, status: statusOf(view.id, view.status) })),
+      },
       ...workspaces.map((workspace) => ({
         label: t('groupWorkspace', { name: baseName(workspace.path) }),
         path: workspace.path,
-        servers: (workspace.servers ?? []).map((view) => fromWorkspace(view, workspace.path)),
+        servers: (workspace.servers ?? []).map((view) =>
+          fromWorkspace({ ...view, status: statusOf(view.id, view.status) }, workspace.path),
+        ),
       })),
     ].filter((group) => group.servers.length > 0)
 
@@ -484,9 +539,14 @@ export function createMcpDebugPage(
     const act = (server: DebugServer, action: 'restart' | 'stop'): void => {
       if (actionBusy !== null) return
       setActionBusy(action)
+      // Preview the intermediate status at click time, like the settings page:
+      // a restart spins as connecting and a stop dims to disconnected until
+      // the follow-up poll settles it.
+      previewStatus(server.id, action === 'restart' ? 'connecting' : 'disconnected')
       api(`/servers/${encodeURIComponent(server.id)}/${action}`, { method: 'POST' })
         .then((result) => {
           setActionBusy(null)
+          releasePreview(server.id)
           refreshAll()
           if (!result.ok) {
             remember(
@@ -499,7 +559,11 @@ export function createMcpDebugPage(
             )
           }
         })
-        .catch(() => setActionBusy(null))
+        .catch(() => {
+          setActionBusy(null)
+          releasePreview(server.id)
+          refreshAll()
+        })
     }
 
     return (

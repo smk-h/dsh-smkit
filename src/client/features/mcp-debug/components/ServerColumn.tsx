@@ -15,7 +15,7 @@
 
 import { createLoaderIcon } from '../../../platform/icons/LoaderIcon'
 import type { ClientDeps, Translator } from '../../../platform/types'
-import { isDown, statusKey } from '../status'
+import { isDown, isTransientStatus, statusKey } from '../status'
 import type { DebugGroup, DebugServer } from '../types'
 
 export interface ServerColumnProps {
@@ -96,30 +96,38 @@ export function createServerColumn(deps: ClientDeps): (props: ServerColumnProps)
               <div className="smkit-mcpdebug-servers-group-name" title={group.path}>
                 {group.label}
               </div>
-              {group.servers.map((server) => (
-                <button
-                  className="smkit-mcpdebug-servers-row"
-                  type="button"
-                  data-smkit-active={server.id === selectedId ? 'true' : undefined}
-                  onClick={() => onSelect(server.id)}
-                  key={server.id}
-                >
-                  <span
-                    className="smkit-mcpdebug-servers-dot"
-                    data-smkit-status={server.status}
-                    aria-hidden="true"
-                  />
-                  <span className="smkit-mcpdebug-servers-name" title={server.name}>
-                    {server.name}
-                  </span>
-                  <span className="smkit-mcpdebug-servers-count">
-                    {t(server.tools.length === 1 ? 'toolCountOne' : 'toolCount', {
-                      count: server.tools.length,
-                    })}
-                  </span>
-                  <span className="smkit-mcpdebug-servers-state">{t(statusKey(server.status))}</span>
-                </button>
-              ))}
+              {group.servers.map((server) => {
+                const transient = isTransientStatus(server.status)
+                return (
+                  <button
+                    className="smkit-mcpdebug-servers-row"
+                    type="button"
+                    data-smkit-active={server.id === selectedId ? 'true' : undefined}
+                    onClick={() => onSelect(server.id)}
+                    key={server.id}
+                  >
+                    <span
+                      className="smkit-mcpdebug-servers-dot"
+                      data-smkit-status={server.status}
+                      data-smkit-spin={transient ? 'true' : undefined}
+                      aria-hidden="true"
+                    >
+                      {transient ? (
+                        <Spinner className="smkit-ui-spin smkit-mcpdebug-servers-dot-spin" size={9} />
+                      ) : null}
+                    </span>
+                    <span className="smkit-mcpdebug-servers-name" title={server.name}>
+                      {server.name}
+                    </span>
+                    <span className="smkit-mcpdebug-servers-count">
+                      {t(server.tools.length === 1 ? 'toolCountOne' : 'toolCount', {
+                        count: server.tools.length,
+                      })}
+                    </span>
+                    <span className="smkit-mcpdebug-servers-state">{t(statusKey(server.status))}</span>
+                  </button>
+                )
+              })}
             </div>
           ))}
         </div>

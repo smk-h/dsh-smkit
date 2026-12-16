@@ -38,3 +38,10 @@ export function statusKey(status: string): string {
 export function isDown(status: string): boolean {
   return status !== 'connected'
 }
+
+const TRANSIENT_STATUSES = ['connecting', 'authorizing', 'reconnecting']
+
+/** Whether the status is a connection in transition, drawn as a spinning arc. */
+export function isTransientStatus(status: string): boolean {
+  return TRANSIENT_STATUSES.includes(status)
+}
