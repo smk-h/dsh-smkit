@@ -63,6 +63,23 @@ function flatten(node) {
   return (node.children ?? []).map(flatten).join(' ')
 }
 
+/** One server whose tools span several first-letter buckets, including non-letters. */
+const GROUPED_SERVER = {
+  servers: [
+    {
+      ...ONE_SERVER.servers[0],
+      toolCount: 5,
+      tools: [
+        { name: 'zeta', publicName: 'mcp__stub__zeta', description: 'Last letter', parameters: { properties: {} } },
+        { name: 'alpha', publicName: 'mcp__stub__alpha', description: 'First letter', parameters: { properties: {} } },
+        { name: 'beta', publicName: 'mcp__stub__beta', description: 'Second letter', parameters: { properties: {} } },
+        { name: '_private', publicName: 'mcp__stub___private', description: 'Not a letter', parameters: { properties: {} } },
+        { name: 'apple', publicName: 'mcp__stub__apple', description: 'Same bucket', parameters: { properties: {} } },
+      ],
+    },
+  ],
+}
+
 /** One workspace whose own server is configured but not connected. */
 const DORMANT_WORKSPACES = {
   workspaces: [
@@ -308,6 +325,25 @@ function mount(handler, options = {}) {
   return { registrations, seat, render, renderSection, translate, effects, calls, dictionaries, storage }
 }
 
+/** Find one first-letter bar in the tool column by its letter label. */
+function toolGroupBar(app, letter) {
+  return app
+    .render()
+    .nodes.find(
+      (node) =>
+        node.type === 'button' &&
+        String(node.props?.className ?? '') === 'smkit-mcpdebug-tools-group-bar' &&
+        flatten(node).trim().startsWith(`${letter} `),
+    )
+}
+
+/** Open a collapsed tool group like a reader clicking its bar. */
+function expandToolGroup(app, letter) {
+  const bar = toolGroupBar(app, letter)
+  assert.ok(bar, `tool group ${letter} must render`)
+  if (bar.props['aria-expanded'] === false) bar.props.onClick()
+}
+
 /** A stub that answers the three GETs and records the call. */
 function stubFetch(answer = { content: [{ type: 'text', text: 'echo:hi' }] }) {
   return async (path) => {
@@ -334,17 +370,82 @@ it('seats one page and the rail entry that opens it, under one id', () => {
   )
 })
 
-it('lists the connected server, its tools, and the server identity', async () => {
+it('lists the connected server, its tools behind a collapsed group, and the server identity', async () => {
   const app = mount(stubFetch())
   app.render()
   for (const effect of app.effects) effect()
   await settle()
+  const collapsed = app.render()
+  assert.match(collapsed.text, /MCP debug/)
+  assert.match(collapsed.text, /stub/)
+  assert.match(collapsed.text, /9\.9\.9/, 'the handshake version reaches the rail')
+  assert.equal(toolGroupBar(app, 'E').props['aria-expanded'], false, 'groups start collapsed')
+  assert.doesNotMatch(collapsed.text, /Echo the text back/, 'a collapsed group hides its rows')
+
+  expandToolGroup(app, 'E')
   const { text } = app.render()
-  assert.match(text, /MCP debug/)
-  assert.match(text, /stub/)
+  assert.equal(toolGroupBar(app, 'E').props['aria-expanded'], true)
   assert.match(text, /echo/)
   assert.match(text, /Echo the text back/)
-  assert.match(text, /9\.9\.9/, 'the handshake version reaches the rail')
+})
+
+it('groups tools by first letter in collapsed bars that open on click and during search', async () => {
+  const app = mount(async (path) => {
+    if (path === '/servers') return response(GROUPED_SERVER)
+    if (path === '/workspaces') return response({ workspaces: [] })
+    if (path.startsWith('/debug/notifications')) return response({ notifications: [] })
+    return response({})
+  })
+  app.render()
+  for (const effect of app.effects) effect()
+  await settle()
+
+  const bars = () =>
+    app
+      .render()
+      .nodes.filter((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-tools-group-bar')
+  const rowNames = () =>
+    app
+      .render()
+      .nodes.filter((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-tools-row-name')
+      .map((node) => flatten(node).trim())
+  const searchInput = () =>
+    app
+      .render()
+      .nodes.find((node) => node.type === 'input' && node.props?.['aria-label'] === 'Search tools…')
+
+  assert.deepEqual(
+    bars().map((node) => flatten(node).trim()),
+    ['A 2', 'B 1', 'Z 1', '# 1'],
+    'bars are sorted A-Z with non-letters last and carry their counts',
+  )
+  assert.ok(bars().every((node) => node.props['aria-expanded'] === false), 'all bars start collapsed')
+  assert.deepEqual(rowNames(), [], 'no tool rows are shown before expanding')
+
+  toolGroupBar(app, 'A').props.onClick()
+  assert.equal(toolGroupBar(app, 'A').props['aria-expanded'], true, 'clicking a bar opens it')
+  assert.deepEqual(rowNames(), ['alpha', 'apple'], 'rows keep the server order inside a bucket')
+  toolGroupBar(app, 'A').props.onClick()
+  assert.equal(toolGroupBar(app, 'A').props['aria-expanded'], false, 'clicking again collapses it')
+  assert.deepEqual(rowNames(), [])
+
+  toolGroupBar(app, 'Z').props.onClick()
+  assert.deepEqual(rowNames(), ['zeta'])
+
+  searchInput().props.onChange({ target: { value: 'alp' } })
+  assert.deepEqual(bars().map((node) => flatten(node).trim()), ['A 1'], 'search keeps only matching buckets')
+  assert.equal(toolGroupBar(app, 'A').props['aria-expanded'], true, 'matching buckets auto-open during search')
+  assert.deepEqual(rowNames(), ['alpha'])
+
+  searchInput().props.onChange({ target: { value: '' } })
+  assert.deepEqual(
+    bars().map((node) => flatten(node).trim()),
+    ['A 2', 'B 1', 'Z 1', '# 1'],
+    'clearing search restores every bucket',
+  )
+  assert.equal(toolGroupBar(app, 'A').props['aria-expanded'], false, 'search expansion is not sticky')
+  assert.equal(toolGroupBar(app, 'Z').props['aria-expanded'], true, 'manual expansion survives a search')
+  assert.deepEqual(rowNames(), ['zeta'])
 })
 
 it('changes only the clicked server action while it is in flight', async () => {
@@ -567,6 +668,7 @@ it('sends the form as one arguments object and renders the answer', async () => 
   await settle()
 
   // Pick the tool from the middle column.
+  expandToolGroup(app, 'E')
   const row = app.render().nodes.find((node) => String(node.props?.className).includes('smkit-mcpdebug-tools-row'))
   assert.ok(row, 'the tool list must draw a row')
   row.props.onClick()
@@ -600,6 +702,7 @@ it('marks an empty required parameter red instead of sending, and clears it when
   for (const effect of app.effects) effect()
   await settle()
 
+  expandToolGroup(app, 'E')
   const row = app.render().nodes.find((node) => String(node.props?.className).includes('smkit-mcpdebug-tools-row'))
   row.props.onClick()
   await settle()
@@ -647,6 +750,7 @@ it('marks which parameter editor is in force', async () => {
   for (const effect of app.effects) effect()
   await settle()
 
+  expandToolGroup(app, 'E')
   const row = app.render().nodes.find((node) => String(node.props?.className).includes('smkit-mcpdebug-tools-row'))
   row.props.onClick()
   await settle()

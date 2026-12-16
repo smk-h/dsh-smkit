@@ -2,8 +2,10 @@
  * The middle column: one server's tools, and the calls already made.
  *
  * The rows are the server's own `tools/list` entries — the raw name, the raw
- * description, in the server's order — because that is what an inspector is for.
- * The model-facing `mcp__<server>__<tool>` name is deliberately not shown: it is
+ * description — because that is what an inspector is for. They are bucketed by
+ * the first letter of the tool name (A-Z, then `#`), with each bucket collapsed
+ * by default and rows inside a bucket kept in the server's original order. The
+ * model-facing `mcp__<server>__<tool>` name is deliberately not shown: it is
  * a projection this plugin builds, and a reader debugging a server wants the
  * name the server will be asked for.
  *
@@ -12,6 +14,7 @@
  * into the right column. That is the one thing a terminal-style dump cannot do.
  */
 
+import { createChevronRightIcon } from '../../../platform/icons/ChevronRightIcon'
 import type { ClientDeps, Translator } from '../../../platform/types'
 import type { DebugServer, HistoryRow, ToolView } from '../types'
 
@@ -48,8 +51,44 @@ function verdict(t: Translator, row: HistoryRow): string {
   return row.ok ? t('resultOk') : t('resultError')
 }
 
+/** First-letter bucket for a tool name; non-Latin and digit/underscore names share "#". */
+function initialOf(name: string): string {
+  const first = name.trim().charAt(0)
+  if (first === '') return '#'
+  const upper = first.toLocaleUpperCase()
+  return /^[A-Z]$/.test(upper) ? upper : '#'
+}
+
+/** Bucket tools by first letter (A-Z, then #), preserving server order inside each bucket. */
+function groupTools(tools: ToolView[]): { key: string; tools: ToolView[] }[] {
+  const buckets = new Map<string, ToolView[]>()
+  for (const tool of tools) {
+    const key = initialOf(tool.name)
+    const bucket = buckets.get(key)
+    if (bucket === undefined) buckets.set(key, [tool])
+    else bucket.push(tool)
+  }
+  return [...buckets.entries()]
+    .sort(([left], [right]) => {
+      if (left === right) return 0
+      if (left === '#') return 1
+      if (right === '#') return -1
+      return left.localeCompare(right)
+    })
+    .map(([key, bucket]) => ({ key, tools: bucket }))
+}
+
+/** Toggle one key in an expanded-letter set. */
+function toggleKey(current: Set<string>, key: string): Set<string> {
+  const next = new Set(current)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  return next
+}
+
 export function createToolColumn(deps: ClientDeps): (props: ToolColumnProps) => JSX.Element {
-  const { h } = deps
+  const { h, react } = deps
+  const ChevronRightIcon = createChevronRightIcon(deps)
 
   return function ToolColumn({
     t,
@@ -66,6 +105,24 @@ export function createToolColumn(deps: ClientDeps): (props: ToolColumnProps) => 
     onPickHistory,
     onClearHistory,
   }: ToolColumnProps): JSX.Element {
+    // Groups start collapsed on every server; the reader opens the letters they
+    // care about. While a search is active every non-empty group opens by
+    // default (otherwise matches would hide behind closed bars), and collapsing
+    // one during the search lasts until the query changes.
+    const [expanded, setExpanded] = react.useState<Set<string>>(new Set())
+    const [searchCollapsed, setSearchCollapsed] = react.useState<Set<string>>(new Set())
+    const searching = query.trim() !== ''
+    const groups = groupTools(tools)
+
+    const changeQuery = (next: string): void => {
+      if (searchCollapsed.size > 0) setSearchCollapsed(new Set())
+      onQuery(next)
+    }
+    const toggleGroup = (key: string): void => {
+      if (searching) setSearchCollapsed((current) => toggleKey(current, key))
+      else setExpanded((current) => toggleKey(current, key))
+    }
+
     // "This server lists no tools" and "this server is not connected" are
     // different facts, and the second one is the one a reader can act on: the
     // list is empty because there is nothing to ask, not because the server has
@@ -104,24 +161,45 @@ export function createToolColumn(deps: ClientDeps): (props: ToolColumnProps) => 
             value={query}
             placeholder={t('toolSearch')}
             aria-label={t('toolSearch')}
-            onChange={(event) => onQuery(event.target.value)}
+            onChange={(event) => changeQuery(event.target.value)}
           />
         </label>
         <div className="smkit-mcpdebug-tools-list">
-          {tools.map((tool) => (
-            <button
-              className="smkit-mcpdebug-tools-row"
-              type="button"
-              data-smkit-active={tool.name === selectedTool ? 'true' : undefined}
-              onClick={() => onSelectTool(tool.name)}
-              key={tool.name}
-            >
-              <span className="smkit-mcpdebug-tools-row-name">{tool.name}</span>
-              <span className="smkit-mcpdebug-tools-row-desc">
-                {tool.description === '' ? t('noDescription') : tool.description}
-              </span>
-            </button>
-          ))}
+          {groups.map((group) => {
+            const open = searching ? !searchCollapsed.has(group.key) : expanded.has(group.key)
+            return (
+              <div className="smkit-mcpdebug-tools-group" key={group.key}>
+                <button
+                  className="smkit-mcpdebug-tools-group-bar"
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => toggleGroup(group.key)}
+                >
+                  <span className="smkit-mcpdebug-tools-group-caret" aria-hidden="true">
+                    <ChevronRightIcon size={12} />
+                  </span>
+                  <span className="smkit-mcpdebug-tools-group-letter">{group.key}</span>
+                  <span className="smkit-mcpdebug-tools-group-count">{group.tools.length}</span>
+                </button>
+                {open
+                  ? group.tools.map((tool) => (
+                      <button
+                        className="smkit-mcpdebug-tools-row"
+                        type="button"
+                        data-smkit-active={tool.name === selectedTool ? 'true' : undefined}
+                        onClick={() => onSelectTool(tool.name)}
+                        key={tool.name}
+                      >
+                        <span className="smkit-mcpdebug-tools-row-name">{tool.name}</span>
+                        <span className="smkit-mcpdebug-tools-row-desc">
+                          {tool.description === '' ? t('noDescription') : tool.description}
+                        </span>
+                      </button>
+                    ))
+                  : null}
+              </div>
+            )
+          })}
           {empty === '' ? null : <p className="smkit-mcpdebug-tools-empty">{empty}</p>}
         </div>
         <div className="smkit-mcpdebug-tools-history">
