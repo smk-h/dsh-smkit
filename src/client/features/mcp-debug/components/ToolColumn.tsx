@@ -86,6 +86,12 @@ function toggleKey(current: Set<string>, key: string): Set<string> {
   return next
 }
 
+/** Run one layout fix after React commits the collapse. */
+function nextFrame(action: () => void): void {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(action)
+  else if (typeof setTimeout === 'function') setTimeout(action, 0)
+}
+
 export function createToolColumn(deps: ClientDeps): (props: ToolColumnProps) => JSX.Element {
   const { h, react } = deps
   const ChevronRightIcon = createChevronRightIcon(deps)
@@ -111,14 +117,51 @@ export function createToolColumn(deps: ClientDeps): (props: ToolColumnProps) => 
     // one during the search lasts until the query changes.
     const [expanded, setExpanded] = react.useState<Set<string>>(new Set())
     const [searchCollapsed, setSearchCollapsed] = react.useState<Set<string>>(new Set())
+    /** Extra scrollable tail keeping a folded pinned bar at the top of the list. */
+    const [tailPad, setTailPad] = react.useState(0)
     const searching = query.trim() !== ''
     const groups = groupTools(tools)
 
+    // A different server starts with its own buckets and no carried-over tail.
+    react.useEffect(() => {
+      setTailPad(0)
+    }, [server?.id])
+
     const changeQuery = (next: string): void => {
       if (searchCollapsed.size > 0) setSearchCollapsed(new Set())
+      setTailPad(0)
       onQuery(next)
     }
-    const toggleGroup = (key: string): void => {
+    const toggleGroup = (key: string, event?: unknown): void => {
+      const wasOpen = searching ? !searchCollapsed.has(key) : expanded.has(key)
+      const currentTarget = (event as { currentTarget?: unknown } | undefined)?.currentTarget
+      const button = (currentTarget ?? null) as HTMLElement | null
+      const groupEl = button?.parentElement ?? null
+      const list = groupEl?.parentElement ?? null
+      // Keep the view fixed while folding: a bar pinned at the top (or one
+      // sitting exactly at the top edge) anchors its own group there, while a
+      // bar further down leaves the scroll position untouched. In both cases,
+      // add just enough bottom padding so the browser cannot clamp scrollTop
+      // when the rows vanish; the signed max-scroll term accounts for content
+      // shorter than the viewport as well.
+      if (wasOpen && button !== null && groupEl !== null && list !== null) {
+        const listBox = list.getBoundingClientRect()
+        const groupBox = groupEl.getBoundingClientRect()
+        const groupTop = Math.max(0, list.scrollTop + (groupBox.top - listBox.top))
+        const anchor = groupTop <= list.scrollTop + 1 ? groupTop : list.scrollTop
+        const currentPad = Number.parseFloat(list.style.paddingBottom) || 0
+        const contentHeight = list.scrollHeight - currentPad
+        const collapsedHeight = Math.max(0, groupEl.offsetHeight - button.offsetHeight)
+        const nextMaxScroll = contentHeight - collapsedHeight - list.clientHeight
+        const pad = anchor > 0 ? Math.max(0, Math.ceil(anchor - nextMaxScroll)) : 0
+        setTailPad(pad)
+        if (anchor !== list.scrollTop) list.scrollTop = anchor
+        nextFrame(() => {
+          list.scrollTop = anchor
+        })
+      } else {
+        setTailPad(0)
+      }
       if (searching) setSearchCollapsed((current) => toggleKey(current, key))
       else setExpanded((current) => toggleKey(current, key))
     }
@@ -164,7 +207,10 @@ export function createToolColumn(deps: ClientDeps): (props: ToolColumnProps) => 
             onChange={(event) => changeQuery(event.target.value)}
           />
         </label>
-        <div className="smkit-mcpdebug-tools-list">
+        <div
+          className="smkit-mcpdebug-tools-list"
+          style={tailPad > 0 ? { paddingBottom: `${tailPad}px` } : undefined}
+        >
           {groups.map((group) => {
             const open = searching ? !searchCollapsed.has(group.key) : expanded.has(group.key)
             return (
@@ -173,7 +219,7 @@ export function createToolColumn(deps: ClientDeps): (props: ToolColumnProps) => 
                   className="smkit-mcpdebug-tools-group-bar"
                   type="button"
                   aria-expanded={open}
-                  onClick={() => toggleGroup(group.key)}
+                  onClick={(event) => toggleGroup(group.key, event)}
                 >
                   <span className="smkit-mcpdebug-tools-group-caret" aria-hidden="true">
                     <ChevronRightIcon size={12} />

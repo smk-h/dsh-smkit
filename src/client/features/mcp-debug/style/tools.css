@@ -78,8 +78,15 @@
 
 /* One collapsible bar per first-letter bucket (A-Z, then #). Collapsed bars
  * stay a thin strip so a server with many tool families reads as an index;
- * opening one reveals its rows in the server's original order. */
+ * opening one reveals its rows in the server's original order. The bar pins
+ * to the top of the scrolling list while its own group is in view, so a long
+ * bucket can be folded back from anywhere inside it; the base surface keeps
+ * scrolled rows from showing through, and the solid hover fill does the same
+ * while the pointer is over the pinned bar. */
 .smkit-mcpdebug-tools-group-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -88,8 +95,9 @@
   margin: 0;
   padding: 5px 6px;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 0;
+  background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 11px;
@@ -100,7 +108,7 @@
 }
 
 .smkit-mcpdebug-tools-group-bar:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+  background: var(--dsw-alias-interactive-bg-hover-solid, var(--dsw-alias-interactive-bg-hover));
 }
 
 .smkit-mcpdebug-tools-group-caret {
