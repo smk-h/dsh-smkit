@@ -154,3 +154,21 @@ it('keeps every sheet under its own namespaced key', () => {
   for (const name of names) assert.ok(name.startsWith('smkit/'), `every key must be namespaced, got "${name}"`)
   assert.equal(new Set(names).size, names.length, 'two sheets must not share one key')
 })
+
+it('refreshes an existing sheet instead of keeping stale rules after a hot reload', () => {
+  const document = fakeDocument()
+  const stale = document.createElement('style')
+  stale.dataset.smkitCss = 'smkit/mcp-debug'
+  stale.textContent = '/* stale rules */'
+  document.styles.push(stale)
+
+  load(document)
+
+  assert.equal(
+    document.styles.filter((tag) => keyOf(tag) === 'smkit/mcp-debug').length,
+    1,
+    'the tag is reused, not duplicated',
+  )
+  assert.notEqual(stale.textContent, '/* stale rules */', 'new rules replace the old sheet text')
+  assert.ok(stale.textContent.includes('.smkit-mcpdebug-servers-action'), 'the updated rules land in the tag')
+})

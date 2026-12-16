@@ -48,13 +48,23 @@ export const PLATFORM_CSS = [
 ].join('\n')
 
 /**
- * Idempotently add one stylesheet to the document head, keyed by `name`.
- * @param name - the `data-smkit-css` key; a second call with the same name is a no-op.
+ * Idempotently install one stylesheet in the document head, keyed by `name`.
+ *
+ * A second call with the same name reuses the tag instead of stacking a
+ * duplicate, and rewrites its text when the rules changed — otherwise a hot-
+ * reloaded bundle would keep the old stylesheet while its new markup expects
+ * new classes (a pending spinner that loses its absolute positioning and
+ * stretches its button, for one).
+ * @param name - the `data-smkit-css` key.
  * @param css - the rules to inject.
  */
 export function installStylesheet(name: string, css: string): void {
   if (typeof document === 'undefined') return
-  if (document.querySelector(`style[data-smkit-css="${name}"]`) !== null) return
+  const existing = document.querySelector(`style[data-smkit-css="${name}"]`)
+  if (existing !== null) {
+    if (existing.textContent !== css) existing.textContent = css
+    return
+  }
   const tag = document.createElement('style')
   // The key has to match the selector above character for character. It did
   // not once: the query took `data-smkit-css` while this line still wrote
