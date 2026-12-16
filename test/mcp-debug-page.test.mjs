@@ -404,6 +404,16 @@ it('groups tools by first letter in collapsed bars that open on click and during
     app
       .render()
       .nodes.filter((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-tools-group-bar')
+  const badgeLetters = () =>
+    app
+      .render()
+      .nodes.filter((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-tools-group-badge')
+      .map((node) => flatten(node).trim())
+  const groupCounts = () =>
+    app
+      .render()
+      .nodes.filter((node) => String(node.props?.className ?? '') === 'smkit-mcpdebug-tools-group-count')
+      .map((node) => flatten(node).trim())
   const rowNames = () =>
     app
       .render()
@@ -414,17 +424,16 @@ it('groups tools by first letter in collapsed bars that open on click and during
       .render()
       .nodes.find((node) => node.type === 'input' && node.props?.['aria-label'] === 'Search tools…')
 
-  assert.deepEqual(
-    bars().map((node) => flatten(node).trim()),
-    ['A 2', 'B 1', 'Z 1', '# 1'],
-    'bars are sorted A-Z with non-letters last and carry their counts',
-  )
+  assert.deepEqual(badgeLetters(), ['A', 'B', 'Z', '#'], 'bars are sorted A-Z with non-letters last')
+  assert.deepEqual(groupCounts(), ['2', '1', '1', '1'], 'bars carry their counts')
   assert.ok(bars().every((node) => node.props['aria-expanded'] === false), 'all bars start collapsed')
+  assert.match(flatten(toolGroupBar(app, 'A')), /alpha, apple/, 'a collapsed bar previews its first tools')
   assert.deepEqual(rowNames(), [], 'no tool rows are shown before expanding')
 
   toolGroupBar(app, 'A').props.onClick()
   assert.equal(toolGroupBar(app, 'A').props['aria-expanded'], true, 'clicking a bar opens it')
   assert.deepEqual(rowNames(), ['alpha', 'apple'], 'rows keep the server order inside a bucket')
+  assert.doesNotMatch(flatten(toolGroupBar(app, 'A')), /alpha, apple/, 'the preview yields to the rows')
   toolGroupBar(app, 'A').props.onClick()
   assert.equal(toolGroupBar(app, 'A').props['aria-expanded'], false, 'clicking again collapses it')
   assert.deepEqual(rowNames(), [])
@@ -433,16 +442,14 @@ it('groups tools by first letter in collapsed bars that open on click and during
   assert.deepEqual(rowNames(), ['zeta'])
 
   searchInput().props.onChange({ target: { value: 'alp' } })
-  assert.deepEqual(bars().map((node) => flatten(node).trim()), ['A 1'], 'search keeps only matching buckets')
+  assert.deepEqual(badgeLetters(), ['A'], 'search keeps only matching buckets')
+  assert.deepEqual(groupCounts(), ['1'])
   assert.equal(toolGroupBar(app, 'A').props['aria-expanded'], true, 'matching buckets auto-open during search')
   assert.deepEqual(rowNames(), ['alpha'])
 
   searchInput().props.onChange({ target: { value: '' } })
-  assert.deepEqual(
-    bars().map((node) => flatten(node).trim()),
-    ['A 2', 'B 1', 'Z 1', '# 1'],
-    'clearing search restores every bucket',
-  )
+  assert.deepEqual(badgeLetters(), ['A', 'B', 'Z', '#'], 'clearing search restores every bucket')
+  assert.deepEqual(groupCounts(), ['2', '1', '1', '1'])
   assert.equal(toolGroupBar(app, 'A').props['aria-expanded'], false, 'search expansion is not sticky')
   assert.equal(toolGroupBar(app, 'Z').props['aria-expanded'], true, 'manual expansion survives a search')
   assert.deepEqual(rowNames(), ['zeta'])

@@ -58,6 +58,7 @@ export const MCP_DEBUG_LOCALE_ZH: LocaleDict = {
   "notConnectedHint": "这台服务器当前未连接，工具列表为空。到 设置 → MCP 里启用或重启它。",
 
   "toolsTitle": "工具",
+  "toolGroupLabel": "{letter} 组 · {count} 个工具",
   "toolSearch": "搜索工具…",
   "toolSearchEmpty": "没有匹配的工具",
   "toolsEmpty": "这台服务器没有列出工具。",

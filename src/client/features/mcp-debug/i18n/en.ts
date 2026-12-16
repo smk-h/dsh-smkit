@@ -56,6 +56,7 @@ export const MCP_DEBUG_LOCALE_EN: LocaleDict = {
   "notConnectedHint": "This server is not connected, so it lists no tools. Enable or restart it in Settings → MCP.",
 
   "toolsTitle": "Tools",
+  "toolGroupLabel": "Group {letter} · {count} tools",
   "toolSearch": "Search tools…",
   "toolSearchEmpty": "No tool matches",
   "toolsEmpty": "This server lists no tools.",

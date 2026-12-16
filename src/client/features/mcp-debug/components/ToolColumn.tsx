@@ -78,6 +78,12 @@ function groupTools(tools: ToolView[]): { key: string; tools: ToolView[] }[] {
     .map(([key, bucket]) => ({ key, tools: bucket }))
 }
 
+/** First couple of tool names shown on a collapsed group bar as a preview. */
+function previewOf(tools: ToolView[]): string {
+  const names = tools.slice(0, 2).map((tool) => tool.name).join(', ')
+  return tools.length > 2 ? `${names}, …` : names
+}
+
 /** Toggle one key in an expanded-letter set. */
 function toggleKey(current: Set<string>, key: string): Set<string> {
   const next = new Set(current)
@@ -219,13 +225,23 @@ export function createToolColumn(deps: ClientDeps): (props: ToolColumnProps) => 
                   className="smkit-mcpdebug-tools-group-bar"
                   type="button"
                   aria-expanded={open}
+                  aria-label={t('toolGroupLabel', { letter: group.key, count: group.tools.length })}
                   onClick={(event) => toggleGroup(group.key, event)}
                 >
                   <span className="smkit-mcpdebug-tools-group-caret" aria-hidden="true">
                     <ChevronRightIcon size={12} />
                   </span>
-                  <span className="smkit-mcpdebug-tools-group-letter">{group.key}</span>
-                  <span className="smkit-mcpdebug-tools-group-count">{group.tools.length}</span>
+                  <span className="smkit-mcpdebug-tools-group-badge" aria-hidden="true">
+                    {group.key}
+                  </span>
+                  {open ? null : (
+                    <span className="smkit-mcpdebug-tools-group-preview" aria-hidden="true">
+                      {previewOf(group.tools)}
+                    </span>
+                  )}
+                  <span className="smkit-mcpdebug-tools-group-count" aria-hidden="true">
+                    {group.tools.length}
+                  </span>
                 </button>
                 {open
                   ? group.tools.map((tool) => (
