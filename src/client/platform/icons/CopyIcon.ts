@@ -8,11 +8,9 @@
  * without taking a runtime dependency on that package's icon set — the same rule
  * the rest of this plugin's icons follow (`platform/icons/Icon.tsx`).
  *
- * Two features draw it — the file tree's "copy path" rows and the
- * selection-quote card's "copy" row — so it lives beside this file rather than
- * in either feature's own `icons/`. It is deliberately not lucide's `copy`: this
- * is the mark the shell's own menus use for the same act, and the card sits one
- * right-click away from the tree menu that carries its twin.
+ * The file tree's "copy path" rows draw it, so it lives beside this file rather
+ * than in the feature's own `icons/`. It is deliberately not lucide's `copy`:
+ * this is the mark the shell's own menus use for the same act.
  *
  * Data, not a component factory: both callers render it as a `Menu` row's icon,
  * which takes a node rather than a component, so `iconElement` turns the spec

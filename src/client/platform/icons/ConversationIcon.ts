@@ -10,10 +10,9 @@
  * it is declared per node at 1.6 (with lucide's round joins, which is what keeps
  * the small plus legible) to put both rows' marks at the same visual weight.
  *
- * It lives in the platform layer because two features draw it: the selection
- * card's "add to conversation" row and the explorer menu's "send this file to
- * the conversation" row. A feature may not import another feature, and a second
- * verbatim port is exactly the copy the architecture guard exists to catch.
+ * It lives in the platform layer because the explorer menu's "send this file to
+ * the conversation" row draws it; keeping shared glyphs here leaves one verbatim
+ * port for the architecture guard to watch.
  */
 
 import type { IconSpec } from './Icon'

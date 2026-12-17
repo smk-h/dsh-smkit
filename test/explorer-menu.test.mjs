@@ -36,9 +36,8 @@ const source = readFileSync(fileURLToPath(new URL('../lib/client.js', import.met
 
 /**
  * Every selector this stand-in answers: `:scope >` , a tag, `[attr]`,
- * `[attr="v"]`, `:not([attr])`, and `.class` — the last one because the
- * selection-quote watch asks `closest('.xterm')` on every right-click, whether
- * or not a terminal is on the page.
+ * `[attr="v"]`, `:not([attr])`, and `.class`, which the bundle's other watchers
+ * may test.
  */
 function parseSelector(selector) {
   return String(selector).split(',').map((raw) => {

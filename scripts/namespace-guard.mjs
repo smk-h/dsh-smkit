@@ -261,10 +261,9 @@ export const FOREIGN_DATA_ATTRS = [
   'data-code-preview',
   /**
    * The same header's path label (`PathLabel` in ui-primitives): the element
-   * carries the complete path in its `title`, which is how the selection popup
-   * names the file a quoted passage came from. The visible text is split into
-   * directory and file name and may be clipped, so `title` is the read; never
-   * written.
+   * carries the complete path in its `title`, which is how the code outline
+   * names the file it is reading. The visible text is split into directory and
+   * file name and may be clipped, so `title` is the read; never written.
    */
   'data-textpreview-path',
   /**
@@ -389,7 +388,6 @@ export const SCOPES = [
   ['client/features/mcp-debug', 'mcpdebug'],
   ['client/features/openspec', 'spec'],
   ['client/features/process-monitor', 'pm'],
-  ['client/features/selection-quote', 'quote'],
   ['client/features/session-delete', 'del'],
   ['client/features/session-manager', 'sess'],
   ['client/features/skills', 'skill'],

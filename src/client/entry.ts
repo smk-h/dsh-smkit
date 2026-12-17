@@ -26,7 +26,6 @@ import { mcpDebugFeature } from './features/mcp-debug/client'
 import { openSpecFeature } from './features/openspec/client'
 import { processMonitorFeature } from './features/process-monitor/client'
 import { outlineFeature } from './features/outline/client'
-import { selectionQuoteFeature } from './features/selection-quote/client'
 import { sessionDeleteFeature } from './features/session-delete/client'
 import { tabMenuFeature } from './features/tab-menu/client'
 import { themeCenterFeature } from './features/theme-center/client'
@@ -85,7 +84,6 @@ const FEATURES: ClientFeature[] = [
   // preview instead (see `features/outline`).
   markdownOutlineFeature,
   lineJumpFeature,
-  selectionQuoteFeature,
   outlineFeature,
   explorerMenuFeature,
   explorerCollapseFeature,

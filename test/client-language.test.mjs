@@ -237,7 +237,7 @@ it('stands its MCP half down when dsh-mcp-manager shares the boot graph', () => 
 
 it('registers a balanced dictionary per namespace, with effect cleanup and every seat', () => {
   const app = mount(async () => response({}))
-  for (const namespace of ['platform', 'smkit', 'mcp', 'session-delete', 'custom-settings', 'skills', 'local-cache', 'notify', 'openspec', 'theme-center', 'tab-menu', 'markdown-outline', 'line-jump', 'selection-quote', 'explorer', 'mcp-debug']) {
+  for (const namespace of ['platform', 'smkit', 'mcp', 'session-delete', 'custom-settings', 'skills', 'local-cache', 'notify', 'openspec', 'theme-center', 'tab-menu', 'markdown-outline', 'line-jump', 'explorer', 'mcp-debug']) {
     assert.deepEqual(
       Object.keys(app.dictionaries[namespace].zh).sort(),
       Object.keys(app.dictionaries[namespace].en).sort(),
@@ -308,10 +308,6 @@ it('registers a balanced dictionary per namespace, with effect cleanup and every
     // The go-to-line box: its dictionary only — the keystroke and the box are
     // armed by the watch registered below (see `features/line-jump`).
     'smkit: line-jump/dictionaries',
-    // The preview's selection popup: its dictionary only — the gesture and the
-    // floating button are armed by the watch registered below (see
-    // `features/selection-quote`).
-    'smkit: selection-quote/dictionaries',
     // The code outline: its dictionary, then the watch that hangs the panel on
     // the host's preview (see `features/outline`).
     'smkit: outline/dictionaries',
@@ -342,10 +338,6 @@ it('registers a balanced dictionary per namespace, with effect cleanup and every
     // The go-to-line watch: one capture-phase keydown, one pointermove for
     // picking the preview, and the box it draws on Ctrl+G.
     'smkit: line-jump/preview',
-    // The selection popup's watch: a mouse-up that ends a selection, the
-    // dispatch table that dismisses the button, and the press that writes the
-    // quoted block into the composer draft.
-    'smkit: selection-quote/preview',
     // The code outline's watch: one document observer for previews, the toggle
     // it hangs in each header, and the panel it opens on demand.
     'smkit: outline/preview',

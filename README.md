@@ -18,7 +18,7 @@
 
 ### 2. 项目介绍
 
-dsh-smkit 是运行在 [DeepSeek Harness（dsh）](https://deepseek-harness.github.io/deepseek-harness/) 上的 Cordis 插件，基于 MIT 协议开源，目前提供十三个功能。各功能的完整说明放在 `docs/` 下，按编号一篇一个功能：
+dsh-smkit 是运行在 [DeepSeek Harness（dsh）](https://deepseek-harness.github.io/deepseek-harness/) 上的 Cordis 插件，基于 MIT 协议开源，目前提供十二个功能。各功能的完整说明放在 `docs/` 下，按编号一篇一个功能：
 
 | 功能 | 说明 | 文档 |
 | --- | --- | --- |
@@ -30,7 +30,6 @@ dsh-smkit 是运行在 [DeepSeek Harness（dsh）](https://deepseek-harness.gith
 | 主题中心 | One Dark Pro 配色，以及 VS Code 式的分区卡片工作台 | [LV505-主题中心](docs/LV505-主题中心.md) |
 | 完成通知 | 任务完成、出错或需要人操作时提醒，投递在浏览器 Web 通知与原生 toast 之间分路 | [LV506-完成通知](docs/LV506-完成通知.md) |
 | 跳转到行 | 只读文件预览里按 `Ctrl+G` 跳到指定行，并把目标行留下作落点 | [LV507-跳转到行](docs/LV507-跳转到行.md) |
-| 添加到对话 | 在预览或终端里选中文本右键，写进当前会话的输入框草稿 | [LV508-添加到对话](docs/LV508-添加到对话.md) |
 | 标签页菜单 | 以原生菜单项在标签页右键菜单补一项「关闭左侧所有」，样式随宿主 | [LV509-标签页菜单](docs/LV509-标签页菜单.md) |
 | 代码大纲 | 源码预览旁列出函数、类、结构体、枚举与宏（C/C++、TS/JS、shell），点击跳转到行 | [LV510-代码大纲](docs/LV510-代码大纲.md) |
 | 检查更新 | 设置页按一次，比对 npm 上的 latest；有新版本时给出带 profile 与版本的安装命令，可一键复制 | [LV511-检查更新](docs/LV511-检查更新.md) |
@@ -42,7 +41,7 @@ dsh-smkit 是运行在 [DeepSeek Harness（dsh）](https://deepseek-harness.gith
 
 插件的图标不从图标库引入运行时依赖，而是把上游的 SVG 数据内联进 [`src/client/platform/icons/`](src/client/platform/icons/)（多个页面共用的字形）与各特性的 `icons/` 目录（只有一个页面画的字形）：每个图标一个文件、以图标名命名，文件头部注明上游库、版本与许可。来源主要两处：
 
-- [lucide](https://lucide.dev)（中文镜像站为 [lucide.nodejs.cn](https://lucide.nodejs.cn)，新增图标一律从这个站点取）：导航图标、搜索与清空、刷新、连接中的弧线，以及「添加到对话」右键菜单首行的对话气泡加号（`message-square-plus`）。采用 ISC 许可，版权归 Lucide Contributors（2022）所有，其中部分版权归 Cole Bemis（2013 至 2022 年，源自 Feather 项目，MIT 许可）所有。
+- [lucide](https://lucide.dev)（中文镜像站为 [lucide.nodejs.cn](https://lucide.nodejs.cn)，新增图标一律从这个站点取）：导航图标、搜索与清空、刷新、连接中的弧线，以及文件树右键菜单「添加到对话」行的对话气泡加号（`message-square-plus`）。采用 ISC 许可，版权归 Lucide Contributors（2022）所有，其中部分版权归 Cole Bemis（2013 至 2022 年，源自 Feather 项目，MIT 许可）所有。
 - 宿主自带的 `@deepseek-ai/dsh-client-ui-primitives`（MIT，© 2026 DeepSeek）：删除、作用域选择器（全局 / 项目 / 展开箭头 / 选中打勾），以及复制——文件树的复制路径行与该菜单的复制行共用同一枚，复制这个动作用的就是宿主自己那枚字形。
 
 后续要升级或新增图标时，回到上游图标页复制 SVG，替换对应文件里 `nodes` 的路径数据，并同步更新文件头部；图标的渲染与 CSS mask 序列化统一由 [`Icon.tsx`](src/client/platform/icons/Icon.tsx) 的 `createIcon()` 与 `iconMaskDataUri()` 负责，菜单行这类要「元素而非组件」的调用点用同文件的 `iconElement()`，不需要为此引入任何依赖。
