@@ -40,6 +40,7 @@
  */
 
 import { contextMenusOf } from '../../platform/context-menus'
+import { markMenuIcon } from '../../platform/menu-mark'
 import { betterSidebarOwnsSurfaces } from '../../platform/neighbour'
 import { createIcon, type IconSpec } from '../../platform/icons/Icon'
 import { CONVERSATION_ICON } from '../../platform/icons/ConversationIcon'
@@ -107,9 +108,10 @@ const GLYPHS: Array<readonly [string, IconSpec, boolean?]> = [
 /**
  * Build one seated glyph.
  *
- * The lead row's glyph wears an extra wrapper: the row itself is the shell's,
- * and a plugin cannot hand it a class or an attribute, so the one element this
- * plugin owns inside that row is where the mark lives.
+ * Every glyph wears the plugin's source-mark wrapper (`platform/menu-mark`), and
+ * the lead row's glyph adds the hairline mark on top: the rows themselves are
+ * the shell's, and the glyph wrapper is the one element this plugin owns inside
+ * them.
  *
  * @param deps - the client deps, for the element factory.
  * @param spec - the glyph's path data.
@@ -118,10 +120,7 @@ const GLYPHS: Array<readonly [string, IconSpec, boolean?]> = [
  */
 function createMenuIcon(deps: ClientDeps, spec: IconSpec, leading: boolean) {
   const Icon = createIcon(deps, spec)
-  if (!leading) return Icon
-  return function LeadingMenuIcon(props: { size?: number; className?: string }): JSX.Element {
-    return deps.h('span', { [LEAD_MARK]: '' }, deps.h(Icon, props))
-  }
+  return markMenuIcon(deps, Icon, leading ? { [LEAD_MARK]: '' } : undefined)
 }
 
 /** The tree's root and rows, as the DOM spells them. */

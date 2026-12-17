@@ -16,6 +16,7 @@
  */
 
 import { createCloseLeftIcon } from '../../platform/icons/CloseLeftIcon'
+import { markMenuIcon } from '../../platform/menu-mark'
 import {
   closeLeftAction,
   contextMenusOf,
@@ -55,10 +56,12 @@ export const tabMenuFeature: ClientFeature = {
       'tab-menu: close all to the left',
     )
     // The shell's own rows each wear a glyph; a row without one would break the
-    // menu's icon column, so the key this action names is answered here.
+    // menu's icon column, so the key this action names is answered here. The
+    // wrapper marks the row as this plugin's in the shared card
+    // (`platform/menu-mark`), same as the explorer's rows.
     ctx.slots.inject(ICON_SEAT, () => ctx.slots.register(
       { name: ICON_SEAT, key: TAB_MENU_ICON_KEY },
-      createCloseLeftIcon(deps),
+      markMenuIcon(deps, createCloseLeftIcon(deps)),
     ))
   },
 }

@@ -20,6 +20,7 @@ import dialogCss from './style/dialog.css'
 import disclosureCardCss from './style/disclosure-card.css'
 import fieldErrorCss from './style/field-error.css'
 import iconButtonCss from './style/icon-button.css'
+import menuMarkCss from './style/menu-mark.css'
 import pickerCss from './style/picker.css'
 import refreshButtonCss from './style/refresh-button.css'
 import settingsNavCss from './style/settings-nav.css'
@@ -41,6 +42,7 @@ export const PLATFORM_CSS = [
   stateDotCss,
   tabsCss,
   tipCss,
+  menuMarkCss,
   versionBadgeCss,
   pickerCss,
   disclosureCardCss,

@@ -294,7 +294,8 @@ export const FOREIGN_DATA_ATTRS = [
    * the footer's border is full width, each separator is inset. `native-lead.css`
    * names this attribute to give every line in the card one span, because the
    * card's class names are build-time hashes. Read only; the plugin marks its
-   * own row with `data-smkit-menu-lead`.
+   * own rows with `data-smkit-menu-mark` (the explorer's leading row also with
+   * `data-smkit-menu-lead`).
    */
   'data-context-menu',
   /**

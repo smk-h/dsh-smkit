@@ -1,0 +1,44 @@
+/**
+ * The source mark on this plugin's rows in the shell's shared context menu.
+ *
+ * A row this plugin contributed carries `data-smkit-menu-mark` on its glyph
+ * wrapper (see `platform/menu-mark.ts`). The host's menu item wrapper is already
+ * positioned, so a 3px low-contrast dot hangs off its `::before` at the row's
+ * left edge: no layout moves, no host class is named, and `currentColor` lets it
+ * follow both themes. Hovering or keyboard-focusing the row brightens the dot a
+ * little, which is the whole interaction — it stays a marker, not a badge.
+ *
+ * Only `[data-context-menu]` cards are touched; dropdowns and submenus that
+ * reuse the glyphs are left alone. The `:has()` selector is the same one the
+ * host's own stylesheet and `explorer-menu/style/native-lead.css` already rely
+ * on wherever this menu renders.
+ */
+
+/* Keep the wrapper from adding baseline space inside the host's 14px icon slot. */
+[data-smkit-menu-mark] {
+  display: inline-flex;
+}
+
+[data-context-menu] :is(div, li):has(> button[role='menuitem'] [data-smkit-menu-mark])::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  [data-context-menu] :is(div, li):has(> button:hover [data-smkit-menu-mark])::before {
+    opacity: 0.62;
+  }
+}
+
+[data-context-menu] :is(div, li):has(> button:focus-visible [data-smkit-menu-mark])::before {
+  opacity: 0.62;
+}

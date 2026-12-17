@@ -354,12 +354,16 @@ it('contributes one action to the tab menu, after the shell’s own rows', () =>
   assert.equal(action.icon.key, 'smkit.close-left')
 })
 
-it('answers the icon key on the icon seat, with a component', () => {
+it('answers the icon key on the icon seat, marked as this plugin’s row', () => {
   const view = mount()
   const icon = view.registrations.find((one) => one.entry.key === 'smkit.close-left')
   assert.ok(icon, 'the icon seat is filled')
   assert.equal(icon.entry.name, 'contextMenu.icon')
   assert.equal(typeof icon.component, 'function')
+  const glyph = icon.component({ size: 16 })
+  assert.equal(glyph.type, 'span', 'the glyph is wrapped for the shared-menu source mark')
+  assert.ok('data-smkit-menu-mark' in glyph.props, 'the row carries the plugin source mark')
+  assert.equal(glyph.children.length, 1, 'and the glyph itself, untouched')
 })
 
 it('offers nothing when the left side has nothing to close', () => {

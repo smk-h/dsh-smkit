@@ -220,22 +220,30 @@ it('answers every glyph key on the icon seat, with a component', () => {
   assert.ok(view.registrations.every((one) => typeof one.component === 'function'))
 })
 
-it('marks the leading row’s glyph so its own hairline can close the group', () => {
+it('marks every glyph as this plugin’s, and the leading one for its own hairline', () => {
   // The menu API draws separators only before a row, and hides one on the first
   // row: the lead row's glyph is the only element this plugin owns inside the
-  // shell's row, so the stylesheet's hairline hangs off it.
+  // shell's row, so the stylesheet's hairline hangs off it. Every glyph also
+  // carries the source mark that draws the plugin's subtle left bar
+  // (`platform/menu-mark`).
   const view = mount()
   const icons = new Map(view.registrations
     .filter((one) => one.entry.name === 'contextMenu.icon')
     .map((one) => [one.entry.key, one.component]))
 
+  for (const [key, component] of icons) {
+    if (!key.startsWith('smkit.explorer.')) continue
+    const glyph = component({ size: 16 })
+    assert.equal(glyph.type, 'span', key)
+    assert.ok('data-smkit-menu-mark' in glyph.props, `${key} carries the source mark`)
+    assert.equal(glyph.children.length, 1, `${key} keeps the glyph itself, untouched`)
+  }
+
   const lead = icons.get('smkit.explorer.reference')({ size: 16 })
-  assert.equal(lead.type, 'span')
-  assert.ok('data-smkit-menu-lead' in lead.props, 'the lead glyph carries the mark')
-  assert.equal(lead.children.length, 1, 'and the glyph itself, untouched')
+  assert.ok('data-smkit-menu-lead' in lead.props, 'the lead glyph carries the hairline mark')
 
   const copy = icons.get('smkit.explorer.copy')({ size: 16 })
-  assert.ok(!('data-smkit-menu-lead' in copy.props), 'other rows keep the plain glyph')
+  assert.ok(!('data-smkit-menu-lead' in copy.props), 'other rows carry no hairline mark')
 })
 
 it('yields to dsh-better-sidebar even though the rows are the shell’s own', () => {
