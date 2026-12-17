@@ -581,6 +581,17 @@ it('opens the card on a preview selection and inserts the quoted block', () => {
     const anchor = card.props.getAnchorRect()
     assert.equal(anchor.x, 900, 'the card opens where the pointer is')
     assert.equal(anchor.y, 640)
+    // Current shells position the card from `anchorPoint` (CSS anchor
+    // positioning); the old rectangle stays for shells that predate it.
+    assert.equal(card.props.anchorPoint.x, 900, 'the coordinate anchor is the pointer too')
+    assert.equal(card.props.anchorPoint.y, 640)
+    // The React host must stay rendered: a `display: none` ancestor leaves the
+    // menu's anchor node without a box, which drops the card at the window's
+    // bottom-right corner.
+    const host = view.body.querySelector('[data-smkit-quote-menu-root]')
+    assert.notEqual(host, null, 'the menu host is mounted in the body')
+    assert.equal(host.style.display, undefined, 'the menu host is not display:none')
+    assert.equal(host.style.position, 'fixed', 'a zero-size fixed box keeps it out of layout')
 
     view.pick()
     assert.equal(
@@ -597,6 +608,8 @@ it('opens the card on a preview selection and inserts the quoted block', () => {
     const anchored = view.menu().props.getAnchorRect()
     assert.equal(anchored.x, 310, 'the selection’s midpoint, not the missing pointer')
     assert.equal(anchored.y, 180)
+    assert.equal(view.menu().props.anchorPoint.x, 310, 'and so is the coordinate anchor')
+    assert.equal(view.menu().props.anchorPoint.y, 180)
   } finally {
     view.dispose()
   }

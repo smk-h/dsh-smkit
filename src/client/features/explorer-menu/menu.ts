@@ -106,11 +106,21 @@ export function watchExplorerMenu(
   /** The open menu, or null. Rendered on every change. */
   let menu: MenuTarget | null = null
 
-  // The menu host: a zero-size div in the body. The card itself is portalled by
-  // the Menu component, so this node only carries the anchor placeholder.
+  // The menu host: a zero-size box in the body. The card itself is portalled
+  // by the Menu component, so this node only carries the anchor placeholder.
+  // It must stay rendered: the shell's Menu anchors its portalled list with
+  // CSS anchor positioning on the menu's own root node, and an ancestor with
+  // `display: none` leaves that node without a box — the card then falls back
+  // to the document's end (the bottom-right corner). A fixed 0x0 box keeps it
+  // out of layout without hiding the anchor.
   const container = document.createElement('div')
   container.setAttribute('data-smkit-explorer-menu-root', '')
-  container.style.display = 'none'
+  container.style.position = 'fixed'
+  container.style.left = '0'
+  container.style.top = '0'
+  container.style.width = '0'
+  container.style.height = '0'
+  container.style.overflow = 'visible'
   document.body.appendChild(container)
   const root = runtime.createRoot(container)
 
@@ -168,7 +178,11 @@ export function watchExplorerMenu(
         portal: true,
         compact: true,
         align: 'start',
-        getAnchorRect: () => (menu === null ? null : new DOMRect(menu.x, menu.y, 0, 0)),
+        // `anchorPoint` is what the shell's Menu consumes since it moved to
+        // CSS anchor positioning (0.2.2-alpha.2+); `getAnchorRect` stays for
+        // the shells that predate that change. Each shell ignores the other.
+        anchorPoint: open === null ? undefined : { x: open.x, y: open.y },
+        getAnchorRect: () => (open === null ? null : new DOMRect(open.x, open.y, 0, 0)),
       }),
     )
   }

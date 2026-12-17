@@ -222,6 +222,10 @@ export function createQuoteMenu(deps: ClientDeps, t: Translator): QuoteMenu | un
         // 12px in and the label at 32px, the same left room the shell's own
         // menus (and the editor this sidebar lives in) give their rows.
         align: 'start',
+        // `anchorPoint` is what the shell's Menu consumes since it moved to
+        // CSS anchor positioning (0.2.2-alpha.2+); `getAnchorRect` stays for
+        // the shells that predate that change. Each shell ignores the other.
+        anchorPoint: open === null ? undefined : { x: open.x, y: open.y },
         getAnchorRect: anchorRect,
       }),
     )
@@ -234,11 +238,24 @@ export function createQuoteMenu(deps: ClientDeps, t: Translator): QuoteMenu | un
     draw()
   }
 
-  /** Build the root on first use: a zero-size div in the body, portalled from. */
+  /**
+   * Build the root on first use: a zero-size box in the body, portalled from.
+   *
+   * The box must stay rendered: the shell's Menu anchors its portalled list
+   * with CSS anchor positioning on the menu's own root node, and an ancestor
+   * with `display: none` leaves that node without a box — the card then falls
+   * back to the document's end (the bottom-right corner). A fixed 0x0 box
+   * keeps it out of layout without hiding the anchor.
+   */
   const mount = (): void => {
     const container = document.createElement('div')
     container.setAttribute(ROOT, '')
-    container.style.display = 'none'
+    container.style.position = 'fixed'
+    container.style.left = '0'
+    container.style.top = '0'
+    container.style.width = '0'
+    container.style.height = '0'
+    container.style.overflow = 'visible'
     document.body.appendChild(container)
     host = { root: runtime.createRoot(container), container }
   }

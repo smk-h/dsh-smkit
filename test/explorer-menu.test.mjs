@@ -580,6 +580,17 @@ it('opens the shell’s menu at the cursor, with the source’s rows', () => {
     const rect = menu.getAnchorRect()
     assert.equal(rect.x, 120, 'anchored at the right-click point')
     assert.equal(rect.y, 240)
+    // Current shells position the card from `anchorPoint` (CSS anchor
+    // positioning); the old rectangle stays for shells that predate it.
+    assert.equal(menu.anchorPoint.x, 120, 'the coordinate anchor is the right-click point too')
+    assert.equal(menu.anchorPoint.y, 240)
+    // The React host must stay rendered: a `display: none` ancestor leaves the
+    // menu's anchor node without a box, which drops the card at the window's
+    // bottom-right corner.
+    const host = view.body.children.find((child) => child.hasAttribute('data-smkit-explorer-menu-root'))
+    assert.notEqual(host, undefined, 'the menu host is mounted in the body')
+    assert.equal(host.style.display, undefined, 'the menu host is not display:none')
+    assert.equal(host.style.position, 'fixed', 'a zero-size fixed box keeps it out of layout')
   } finally {
     view.dispose()
   }
