@@ -15,7 +15,7 @@
  * one is zero pixels wide, and a border there would draw a line on nothing.
  *
  * The canvas behind the boards is the boards' own colour, not a step below it.
- * The separation is carried by the one-pixel edges and the eight pixels of open
+ * The separation is carried by the one-pixel edges and the four pixels of open
  * frame between them, which is how the editor this copies separates its parts:
  * its `modernUI/editorBorder.css` frames the editor in a hairline and lets the
  * surface stay what it was. Painting the gutter a step darker instead is what
@@ -35,14 +35,14 @@
  * colour (see the variable block).
  *
  * The geometry is read off the editor rather than invented: the gutter is its
- * `spacing.size80` (8px), the frame's padding its `spacing.size60` (6px); the
- * centre board carries `cornerRadius.large` (8px), the tier
+ * `FLOATING_PANEL_MARGIN` (4px, `panels.spacing`), the width between its
+ * floating cards, and the frame's padding its floating-card outer margin (4px);
+ * the centre board carries `cornerRadius.large` (8px), the tier
  * `modernUI/editorBorder.css` frames the editor part with; the side boards and
  * the right panel take `cornerRadius.medium` (6px) from that system's inner
- * tier; the drag rail is a `--vscode-sash-hover-size` line (4px) rounded by
- * half its own width, the way `roundedCorners.css` draws it. The one
- * deliberate departure is the gutter itself — the editor keeps its parts flush,
- * while these are separate boards by request.
+ * tier; the drag rail is a `--vscode-sash-hover-size` line (4px) on a
+ * `--vscode-sash-size` strip (4px), rounded by half its own width, the way
+ * `roundedCorners.css` draws it.
  *
  * This sheet declares no class of the plugin on purpose: the skin wears the
  * host's structure, so the namespace guard has nothing of ours to check here.
@@ -54,21 +54,23 @@ body[data-smkit-workbench='card'] {
      positioned from them, so a change here moves the rail along with the
      boards instead of leaving it behind on a board's edge.
 
-     The gutter is `spacing.size80` (8px), the frame's padding `spacing.size60`
-     (6px). The editor's own `FLOATING_PANEL_MARGIN` is the tempting thing to
-     copy for the gutter, but it is a *per-part* setback rather than a
-     between-boards width: only the trailing edge of a side bar carries it,
-     while the facing edge falls back to `inner-margin` (0) and meets the editor
-     flush — so it shows only beside the activity bar, and is not a number to
-     double. The gutter is picked for the separation it reads at instead.
+     The gutter is the editor's `FLOATING_PANEL_MARGIN` (4px, `panels.spacing`),
+     the width between its floating cards, and the frame's padding is its
+     floating-card outer margin (4px). This skin first drew the gutter at
+     `spacing.size80` (8px) for the separation it reads at, and next to the
+     editor that read as a band rather than a seam: the editor's own number is
+     the one to take. It is a *per-part* setback there — a side bar carries it
+     on its trailing edge and meets the activity bar flush — so on a frame of
+     separate boards it is the between-boards width, not a number to double.
 
-     The rail is the editor's `--vscode-sash-hover-size` (4px), centred in that
-     gutter, and the corner radii come from the `cornerRadius` ramp rather than
-     being invented here: 8px (`large`) for the centre, the tier the editor
-     part itself is framed with, and 6px (`medium`) for the side boards and the
-     panel, which that system rounds at its inner tier. */
-  --smkit-workbench-gap: 8px;
-  --smkit-workbench-pad: 6px;
+     The rail is the editor's `--vscode-sash-hover-size` (4px) filling a
+     `--vscode-sash-size` strip (4px), centred in that gutter, and the corner
+     radii come from the `cornerRadius` ramp rather than being invented here:
+     8px (`large`) for the centre, the tier the editor part itself is framed
+     with, and 6px (`medium`) for the side boards and the panel, which that
+     system rounds at its inner tier. */
+  --smkit-workbench-gap: 4px;
+  --smkit-workbench-pad: 4px;
 
   /* The ink every board is edged in — the drag rail too, so the handle reads as
      a mark on the same line the boards are drawn with. A dark palette's
@@ -201,11 +203,12 @@ body[data-smkit-workbench='card'] div:has(> [data-shell-overlay])[data-rightbar-
    Since the gutter opened, one more job: the host, seeing the gap between the
    boards, slides its deck a step past the column's edge to keep covering the
    seam it used to own — measured flush without the skin and 5.3px out with
-   it, which eats most of the eight-pixel gutter and leaves the visible seam
-   a sliver the drag rail lands on top of. The three pins below say otherwise
+   it at the eight-pixel gutter the skin first drew, which ate most of that
+   gutter and left the visible seam a sliver the drag rail lands on top of.
+   The three pins below say otherwise
    while the deck is out: flush on the column, the panel's own border-left
    falls exactly where the column's dropped edge would have been, and the
-   seam reads the same eight pixels the left one does. The host's slide still
+   seam reads the same gutter the left one does. The host's slide still
    works — the pin holds the resting box, and the panel's own transition
    carries the open and the close. */
    body[data-smkit-workbench='card'] [data-sidebar-right-panel='push'][data-sidebar-right-open] {
@@ -232,10 +235,10 @@ body[data-smkit-workbench='card'] div:has(> [data-shell-overlay])[data-rightbar-
    out. The css equivalent rides the grid itself: with a definite
    `grid-area`, an out-of-flow child's containing block stops being the frame
    and becomes its seam's own track, so `left` speaks in track coordinates —
-   `100%` is the sidebar's live width, `-8px` is one gutter back from the
+   `100%` is the sidebar's live width, `-4px` is one gutter back from the
    right column's edge — and the strip lands centred in its gutter at every
    width, by construction, however the host's stale inline `left` would have
-   put it. The strip keeps its eight pixels of pointer, and the marks ride
+   put it. The strip keeps its four pixels of pointer, and the marks ride
    it, as they always meant to.
 
    The ink is the one the board edges are drawn in rather than an accent.
@@ -248,13 +251,14 @@ body[data-smkit-workbench='card'] div:has(> [data-shell-overlay])[data-rightbar-
    instead made it the brightest thing on the frame, which is what a drag
    affordance should not be.
 
-   The rail is the editor's `--vscode-sash-size: 4px` with a
-   `--vscode-sash-hover-size: 4px` line filling it whole
-   (`vs/base/browser/ui/sash/sash.css`), but that four is tied to its own
-   geometry — a strip drawn between flush parts, not a gap between boards —
-   and does not carry over as a width here. Six pixels, centred in the
-   eight-pixel gutter, half its own width rounded, the way `roundedCorners.css`
-   caps the editor's sash. Its ends stop where the boards do: the offsets name
+   The rail is the editor's own sash geometry: a `--vscode-sash-size` strip
+   (4px) with a `--vscode-sash-hover-size` line (4px) filling it whole
+   (`vs/base/browser/ui/sash/sash.css`), half its own width rounded, the way
+   `roundedCorners.css` caps the editor's sash — and the strip is the
+   gutter's own width, so the line lands centred in it with nothing to spare.
+   This skin first drew a six-pixel line on an eight-pixel strip in an
+   eight-pixel gutter; with the gutter at the editor's four, the editor's
+   numbers are the ones to take. Its ends stop where the boards do: the offsets name
    the frame's padding rather than repeating the number, so rail and boards
    stay in step if it changes. */
 
@@ -265,19 +269,19 @@ body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > [data-side='
   bottom: 0 !important;
   height: auto !important;
   margin: 0 !important;
-  width: 8px;
+  width: 4px;
   z-index: 12;
   color: var(--dsw-alias-label-tertiary);
 }
 
 body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]):not([data-rightbar-collapsed]) > [data-side='rightbar'] {
   grid-area: 1 / 3 / 2 / 4;
-  left: -8px !important;
+  left: -4px !important;
   top: 0 !important;
   bottom: 0 !important;
   height: auto !important;
   margin: 0 !important;
-  width: 8px;
+  width: 4px;
   z-index: 12;
   color: var(--dsw-alias-label-tertiary);
 }
@@ -292,8 +296,8 @@ body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > [data-side]:
   left: 50%;
   top: var(--smkit-workbench-pad);
   bottom: var(--smkit-workbench-pad);
-  width: 6px;
-  border-radius: 3px;
+  width: 4px;
+  border-radius: 2px;
   transform: translateX(-50%);
   background: var(--smkit-workbench-edge);
   opacity: 0;
