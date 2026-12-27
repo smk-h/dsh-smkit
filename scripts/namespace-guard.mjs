@@ -140,7 +140,9 @@ export const FOREIGN_DATA_ATTRS = [
    * carried by the Tooltip bubble (`role="tooltip"`) and by the two clip
    * windows of an ongoing `StateDot` spinner; the floating-surface sheet
    * keys on `[data-side][role='tooltip']` alone, so the spinner and the drag
-   * handles stay untouched.
+   * handles stay untouched. `data-shell-bottom` marks the status bar's seat at
+   * the frame's foot — a child of the frame carrying none of the other marks,
+   * which is exactly why the board rule has to name it to stay off it.
    *
    * `data-sidebar-right-panel` is the same kind of anchor one package over:
    * the right column's board is painted by the panel that fills it, not by the
@@ -156,6 +158,7 @@ export const FOREIGN_DATA_ATTRS = [
    * over (see `style/workbench.css`). Host structure, never written.
    */
   'data-shell-overlay',
+  'data-shell-bottom',
   'data-rightbar-col',
   'data-side',
   'data-dragging',

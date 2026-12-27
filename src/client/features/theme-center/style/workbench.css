@@ -64,13 +64,16 @@ body[data-smkit-workbench='card'] {
      separate boards it is the between-boards width, not a number to double.
 
      The rail is the editor's `--vscode-sash-hover-size` (4px) filling a
-     `--vscode-sash-size` strip (4px), centred in that gutter, and the corner
-     radii come from the `cornerRadius` ramp rather than being invented here:
-     8px (`large`) for the centre, the tier the editor part itself is framed
-     with, and 6px (`medium`) for the side boards and the panel, which that
-     system rounds at its inner tier. */
+     `--vscode-sash-size` strip (4px), centred in that gutter — and both the
+     strip and the rail below read the gutter's variable, so the "named once"
+     above holds for them too. The corner radii come from the `cornerRadius`
+     ramp rather than being invented here: 8px (`large`) for the centre, the
+     tier the editor part itself is framed with, and 6px (`medium`) for the
+     side boards and the panel, which that system rounds at its inner tier —
+     named once as well, since three rules wear it. */
   --smkit-workbench-gap: 4px;
   --smkit-workbench-pad: 4px;
+  --smkit-workbench-side-radius: 6px;
 
   /* The ink every board is edged in — the drag rail too, so the handle reads as
      a mark on the same line the boards are drawn with. A dark palette's
@@ -122,13 +125,19 @@ html[data-windows-titlebar] body[data-smkit-workbench='card'] div:has(> [data-sh
    and a border on it drew a stray line down the frame's edge with nothing
    behind it — the reason the exclusion is spelled out rather than left to a
    retraction rule, which would have had to out-specify this one to land.
+   The shell's bottom strip is no column either: `[data-shell-bottom]` (the
+   status bar's seat) is a child of the frame that carries none of the marks
+   above, so the rule took it for one — a one-pixel hairline, edged and
+   rounded, at the window's foot while the bar is hidden, and a full-width
+   card around the bar when it shows. It is excluded by name for the same
+   reason the right column is.
 
    The two values the left column changes are read through custom properties
    instead of overridden in a second rule of its own: the left board keeps the
    sidebar's own fill and rounds at the inner tier, and a variable says each
    without entering the specificity contest that two rules over the same
    element would be in. */
-body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > div:not([data-shell-overlay]):not([data-side]):not([data-rightbar-col]) {
+body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > div:not([data-shell-overlay]):not([data-side]):not([data-rightbar-col]):not([data-shell-bottom]) {
   border: 1px solid var(--smkit-workbench-edge);
   border-radius: var(--smkit-workbench-board-radius, 8px);
   background: var(--smkit-workbench-board-fill, var(--dsw-alias-bg-base));
@@ -138,7 +147,7 @@ body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > div:not([dat
    centre stands at `cornerRadius.large` */
 body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > div:first-of-type {
   --smkit-workbench-board-fill: var(--dsw-specific-sidebar-fill);
-  --smkit-workbench-board-radius: 6px;
+  --smkit-workbench-board-radius: var(--smkit-workbench-side-radius);
 }
 
 /* The right column, a board only while it has a track to draw on. Its left edge
@@ -149,7 +158,7 @@ body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > div:first-of
 body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]):not([data-rightbar-collapsed]) > [data-rightbar-col] {
   border: 1px solid var(--smkit-workbench-edge);
   border-left: none;
-  border-radius: 6px;
+  border-radius: var(--smkit-workbench-side-radius);
   background: var(--dsw-alias-bg-base);
 }
 
@@ -172,6 +181,20 @@ body[data-smkit-workbench='card'] [data-sidebar-right-panel='push'][data-sidebar
    edge looks like. */
 body[data-smkit-workbench='card'] div:has(> [data-shell-overlay])[data-rightbar-collapsed] {
   padding-right: 0;
+}
+
+/* The foot of the boards is the status bar's row, not the frame's padding. The
+   host's grid has a second row under the columns for the status bar's seat
+   (`[data-shell-bottom]`; `grid-template-rows: minmax(0, 1fr) auto`), and
+   `gap` is paid above that row whether the bar shows or not — with the bar
+   hidden the row is simply zero pixels tall. A frame padding under it as well
+   made the foot of the boards twice their head — 4px above, 8px below,
+   measured in the browser — so the frame keeps no padding of its own there:
+   the row's gutter is the gutter, with the bar hidden and with it shown,
+   where the bar then sits flush on the window's foot the way the editor's
+   status bar does. */
+body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) {
+  padding-bottom: 0;
 }
 
 /* The right board's surface is drawn by the panel that fills it, not by the
@@ -211,15 +234,15 @@ body[data-smkit-workbench='card'] div:has(> [data-shell-overlay])[data-rightbar-
    seam reads the same gutter the left one does. The host's slide still
    works — the pin holds the resting box, and the panel's own transition
    carries the open and the close. */
-   body[data-smkit-workbench='card'] [data-sidebar-right-panel='push'][data-sidebar-right-open] {
-     left: 0 !important;
-     right: 0 !important;
-     width: auto !important;
-     border-left: 1px solid var(--smkit-workbench-edge);
-     border-radius: 6px;
-     overflow: hidden;
-     background: var(--dsw-alias-bg-base);
-   }
+body[data-smkit-workbench='card'] [data-sidebar-right-panel='push'][data-sidebar-right-open] {
+  left: 0 !important;
+  right: 0 !important;
+  width: auto !important;
+  border-left: 1px solid var(--smkit-workbench-edge);
+  border-radius: var(--smkit-workbench-side-radius);
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+}
 
 /* ── the drag rail ────────────────────────────────────────────────────────
    The host centres each handle on its column's *pre-skin* seam — it writes
@@ -235,11 +258,12 @@ body[data-smkit-workbench='card'] div:has(> [data-shell-overlay])[data-rightbar-
    out. The css equivalent rides the grid itself: with a definite
    `grid-area`, an out-of-flow child's containing block stops being the frame
    and becomes its seam's own track, so `left` speaks in track coordinates —
-   `100%` is the sidebar's live width, `-4px` is one gutter back from the
-   right column's edge — and the strip lands centred in its gutter at every
-   width, by construction, however the host's stale inline `left` would have
-   put it. The strip keeps its four pixels of pointer, and the marks ride
-   it, as they always meant to.
+   `100%` is the sidebar's live width, one gutter back (`-1 × gap`) is off
+   the right column's edge — and the strip lands centred in its gutter at
+   every width, by construction, however the host's stale inline `left` would
+   have put it. The strip is the gutter's own width — four pixels of pointer
+   — read from the gutter's variable, and the marks ride it, as they always
+   meant to.
 
    The ink is the one the board edges are drawn in rather than an accent.
    That is what the editor this copies does: its sash takes
@@ -258,46 +282,48 @@ body[data-smkit-workbench='card'] div:has(> [data-shell-overlay])[data-rightbar-
    gutter's own width, so the line lands centred in it with nothing to spare.
    This skin first drew a six-pixel line on an eight-pixel strip in an
    eight-pixel gutter; with the gutter at the editor's four, the editor's
-   numbers are the ones to take. Its ends stop where the boards do: the offsets name
-   the frame's padding rather than repeating the number, so rail and boards
-   stay in step if it changes. */
+   numbers are the ones to take. Strip and rail both read
+   `--smkit-workbench-gap`, so a gutter changed in the variable block moves
+   them with the boards instead of leaving them at the old width. The rail's
+   ends stop where the boards do: the offsets name the frame's padding rather
+   than repeating the number, so rail and boards stay in step if it changes. */
 
-body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > [data-side='sidebar'] {
-  grid-area: 1 / 1 / 2 / 2; /* both ends definite, or the area stops being the containing block */
-  left: 100% !important; /* the host's inline `left` speaks for the frame; this one speaks for the track */
+/* the strip both handles share: out of the grid's flow, spanning its track's
+   full height, as wide as the gutter it sits in, over the boards — and the
+   ink the three dots take from `currentColor`. The right handle is taken up
+   only while its column has a track: collapsed, it stays the host's own. */
+body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > [data-side='sidebar'],
+body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]):not([data-rightbar-collapsed]) > [data-side='rightbar'] {
   top: 0 !important;
   bottom: 0 !important;
   height: auto !important;
   margin: 0 !important;
-  width: 4px;
+  width: var(--smkit-workbench-gap);
   z-index: 12;
   color: var(--dsw-alias-label-tertiary);
+}
+
+/* where each strip sits: in the gutter beside its own column */
+body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > [data-side='sidebar'] {
+  grid-area: 1 / 1 / 2 / 2; /* both ends definite, or the area stops being the containing block */
+  left: 100% !important; /* the host's inline `left` speaks for the frame; this one speaks for the track */
 }
 
 body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]):not([data-rightbar-collapsed]) > [data-side='rightbar'] {
   grid-area: 1 / 3 / 2 / 4;
-  left: -4px !important;
-  top: 0 !important;
-  bottom: 0 !important;
-  height: auto !important;
-  margin: 0 !important;
-  width: 4px;
-  z-index: 12;
-  color: var(--dsw-alias-label-tertiary);
+  left: calc(var(--smkit-workbench-gap) * -1) !important; /* one gutter back from the right column's edge */
 }
 
 /* the rail itself: hidden until the pointer arrives, centred on the strip it
-   rides — and the strip is centred in the gutter by the layout above. Its
-   ends stop where the boards do: the offsets name the frame's padding rather
-   than repeating the number, so rail and boards stay in step if it changes. */
+   rides — and the strip is centred in the gutter by the layout above. */
 body[data-smkit-workbench='card'] div:has(> [data-shell-overlay]) > [data-side]::before {
   content: "";
   position: absolute;
   left: 50%;
   top: var(--smkit-workbench-pad);
   bottom: var(--smkit-workbench-pad);
-  width: 4px;
-  border-radius: 2px;
+  width: var(--smkit-workbench-gap);
+  border-radius: calc(var(--smkit-workbench-gap) / 2);
   transform: translateX(-50%);
   background: var(--smkit-workbench-edge);
   opacity: 0;
