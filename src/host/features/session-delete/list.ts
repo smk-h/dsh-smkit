@@ -25,6 +25,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { isRecord } from '../../platform/util/text.js'
 import { serviceOf } from '../../platform/util/services.js'
+import { workspaceDirectoryOf } from '../../platform/util/workspaces.js'
 import { LOG_PREFIX } from '../../platform/constants.js'
 import { measureFootprint } from './measure.js'
 import type {
@@ -84,6 +85,8 @@ interface WorkspaceRegistryLike {
   list?(): unknown
   /** The registry-global archive set, read as a property. */
   archivedSessionIds?: unknown
+  /** The environment store of dsh 0.4.0+, where a record's directories live. */
+  environments?: unknown
 }
 
 /** Structural slice of the storage hub's json backend, which owns the root. */
@@ -263,8 +266,12 @@ function readWorkspaces(registry: WorkspaceRegistryLike | undefined, logger: Log
   const rows: WorkspaceRow[] = []
   for (const entry of listed) {
     if (!isRecord(entry)) continue
-    const { id, path, title, sessionIds } = entry
-    if (typeof id !== 'string' || typeof path !== 'string' || path === '') continue
+    const { id, title, sessionIds } = entry
+    if (typeof id !== 'string' || id === '') continue
+    // The directory sits on the record (dsh < 0.4.0) or on its default
+    // environment (since); a workspace naming none has no path to show.
+    const path = workspaceDirectoryOf(registry, entry)
+    if (path === undefined) continue
     rows.push({
       workspaceId: id,
       path,

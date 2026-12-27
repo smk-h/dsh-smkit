@@ -20,6 +20,7 @@ import { listAllTools } from '../mcp/tools.js'
 import { dropWorkspaceToken, effectiveToolCallTimeoutMs, saveState } from '../state.js'
 import { serviceOf } from '../../../platform/util/services.js'
 import { errorText, isRecord, toErrorMessage } from '../../../platform/util/text.js'
+import { workspaceDirectoriesOf, workspaceDirectoryOf } from '../../../platform/util/workspaces.js'
 import { applyTransportFields, toolViews } from '../view.js'
 import { canonicalize, readWorkspaceConfig, sameServerConfig, wsConfigPath } from './config.js'
 import type { Transports } from '../mcp/transports.js'
@@ -538,6 +539,10 @@ export function createWorkspaceManager(deps: WorkspaceManagerDeps): WorkspaceMan
    * registry is reachable. `null` means "unknown" — never "none" — so callers
    * must not prune on it (a headless/TUI composition has no registry and its
    * agent-opened directories must survive).
+   *
+   * Every directory of a workspace counts, not only its main one: a Session
+   * may have opened in a later directory of the same environment, and that
+   * live tier belongs to a workspace the registry still lists.
    */
   function registeredWorkspacePaths(): Set<string> | null {
     const registry = serviceOf(services, 'workspaceRegistry')
@@ -551,9 +556,13 @@ export function createWorkspaceManager(deps: WorkspaceManagerDeps): WorkspaceMan
     if (!Array.isArray(listed)) return null
     const paths = new Set<string>()
     for (const entry of listed) {
-      const path = isRecord(entry) ? entry.path : undefined
-      if (typeof path === 'string' && path.length > 0) paths.add(canonicalize(path))
+      for (const path of workspaceDirectoriesOf(registry, entry)) paths.add(canonicalize(path))
     }
+    // Workspaces listed and not one directory among them is a shape this
+    // build does not read — "unknown", not "none": pruning on an empty set
+    // here would forget every live workspace (dsh 0.4.0 moved the directory
+    // off the record, and exactly that happened).
+    if (paths.size === 0 && listed.length > 0) return null
     return paths
   }
 
@@ -590,11 +599,10 @@ export function createWorkspaceManager(deps: WorkspaceManagerDeps): WorkspaceMan
     if (!isRecord(registry) || typeof registry.list !== 'function') return null
     const list = (registry.list as () => unknown)()
     if (!Array.isArray(list)) return null
-    return list.some(
-      (ws) => isRecord(ws) && typeof ws.path === 'string' && canonicalize(ws.path) === canonical,
+    const listed = list.some((ws) =>
+      workspaceDirectoriesOf(registry, ws).some((path) => canonicalize(path) === canonical),
     )
-      ? canonical
-      : null
+    return listed ? canonical : null
   }
 
   /** Project one workspace server into the shape the settings UI needs. */
@@ -658,8 +666,11 @@ export function createWorkspaceManager(deps: WorkspaceManagerDeps): WorkspaceMan
       const list = (registry.list as () => unknown)()
       if (Array.isArray(list)) {
         for (const ws of list) {
-          const path = isRecord(ws) ? ws.path : undefined
-          if (typeof path === 'string' && path.length > 0) seen.add(path)
+          // One row per workspace, keyed by its main directory — what `path`
+          // used to be; a later directory of the same environment is no
+          // project of its own here.
+          const path = workspaceDirectoryOf(registry, ws)
+          if (path !== undefined) seen.add(path)
         }
       }
     }

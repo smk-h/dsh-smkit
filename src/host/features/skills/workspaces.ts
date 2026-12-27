@@ -29,6 +29,7 @@ import { homedir } from 'node:os'
 import { basename, join, resolve, sep } from 'node:path'
 import { serviceOf } from '../../platform/util/services.js'
 import { isRecord } from '../../platform/util/text.js'
+import { workspaceDirectoriesOf, workspaceDirectoryOf } from '../../platform/util/workspaces.js'
 import { USER_SOURCES, scopeOfSource } from './constants.js'
 import { dshHome, rootOf } from './roots.js'
 import type {
@@ -74,7 +75,7 @@ function homeLabel(path: string): string {
   return shown
 }
 
-/** Every registered workspace path, in registry order, deduplicated. */
+/** Every registered workspace's main directory, in registry order, deduplicated. */
 function registryPaths(services: ServiceAccessor | null | undefined): string[] {
   const registry = serviceOf(services, 'workspaceRegistry')
   if (!isRecord(registry) || typeof registry.list !== 'function') return []
@@ -88,8 +89,8 @@ function registryPaths(services: ServiceAccessor | null | undefined): string[] {
   const paths: string[] = []
   const seen = new Set<string>()
   for (const entry of listed) {
-    const path = isRecord(entry) ? entry.path : undefined
-    if (typeof path !== 'string' || path.length === 0) continue
+    const path = workspaceDirectoryOf(registry, entry)
+    if (path === undefined) continue
     const key = pathKey(path)
     if (seen.has(key)) continue
     seen.add(key)
@@ -99,9 +100,13 @@ function registryPaths(services: ServiceAccessor | null | undefined): string[] {
 }
 
 /**
- * The title DSH stores for each workspace path, from its own storage file.
+ * The title DSH stores for each workspace directory, from its own storage file.
  * Absent, unreadable or malformed storage simply yields no titles: the folder
  * name stands in, and nothing about the page fails.
+ *
+ * The stored rows come in the same two generations as the registry's entries
+ * (a `path` of their own before 0.4.0, a default environment since), so the
+ * environments table is read through the same structural accessor.
  */
 async function workspaceTitles(): Promise<Map<string, string>> {
   const titles = new Map<string, string>()
@@ -119,12 +124,16 @@ async function workspaceTitles(): Promise<Map<string, string>> {
   }
   const tables = isRecord(parsed) ? parsed.tables : undefined
   const rows = isRecord(tables) ? tables.workspaces : undefined
+  const environments = isRecord(tables) ? tables.environments : undefined
   if (!isRecord(rows)) return titles
+  const store = {
+    environments: { get: (id: string) => (isRecord(environments) ? environments[id] : undefined) },
+  }
   for (const value of Object.values(rows)) {
     if (!isRecord(value)) continue
-    const { path, title } = value
-    if (typeof path !== 'string' || typeof title !== 'string' || title.trim() === '') continue
-    titles.set(pathKey(path), title)
+    const { title } = value
+    if (typeof title !== 'string' || title.trim() === '') continue
+    for (const path of workspaceDirectoriesOf(store, value)) titles.set(pathKey(path), title)
   }
   return titles
 }
