@@ -11,9 +11,9 @@
  * Deliberately data, not a component factory: the toggle is DOM decoration hung
  * on the host's preview header and on an editor tab (`watch.ts`), so it is
  * built with `createElementNS` (`iconSvg` in `platform/icons/Icon.tsx`) rather
- * than handed to `createIcon` — the same rule `markdown-outline`'s toggle
- * follows. Attributes are spelled as React names, as everywhere in the icon
- * set; `iconSvg` converts them to SVG's own spelling on the way into the DOM.
+ * than handed to `createIcon`. Attributes are spelled as React names, as
+ * everywhere in the icon set; `iconSvg` converts them to SVG's own spelling on
+ * the way into the DOM.
  */
 
 import type { IconSpec } from '../../../platform/icons/Icon'

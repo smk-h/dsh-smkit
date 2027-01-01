@@ -218,14 +218,11 @@ export const FOREIGN_DATA_ATTRS = [
    */
   'data-phase',
   /**
-   * The document preview's own anchors (`ui-sidebar-documentpreview`): the
-   * markdown-outline feature hangs a table of contents on the preview the host
-   * draws, and these are the stable half of that surface — its classes are
-   * build-time hashes. `data-textpreview-body` is the scroll body the outline
-   * bar is inserted into (and whose scroll it follows), and
-   * `data-document-markdown` is the rendered Markdown document the headings are
-   * collected from. Read only; the only element this plugin marks is its own
-   * bar, with `data-smkit-md-toc`.
+   * The document preview's own anchors (`ui-sidebar-documentpreview`): these
+   * are the stable half of that surface — its classes are build-time hashes.
+   * `data-textpreview-body` is the scroll body the go-to-line feature reads its
+   * lines from, and `data-document-markdown` is the rendered Markdown document
+   * it checks for plain-text line anchors. Read only.
    */
   'data-textpreview-body',
   'data-document-markdown',
@@ -387,7 +384,6 @@ export const SCOPES = [
   ['client/features/file-reference', 'file'],
   ['client/features/line-jump', 'line'],
   ['client/features/local-cache', 'cache'],
-  ['client/features/markdown-outline', 'outline'],
   ['client/features/mcp', 'mcp'],
   ['client/features/mcp-debug', 'mcpdebug'],
   ['client/features/openspec', 'spec'],

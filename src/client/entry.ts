@@ -21,7 +21,6 @@
 import { explorerCollapseFeature } from './features/explorer-collapse/client'
 import { explorerMenuFeature } from './features/explorer-menu/client'
 import { lineJumpFeature } from './features/line-jump/client'
-import { markdownOutlineFeature } from './features/markdown-outline/client'
 import { mcpDebugFeature } from './features/mcp-debug/client'
 import { openSpecFeature } from './features/openspec/client'
 import { outlineFeature } from './features/outline/client'
@@ -71,12 +70,11 @@ const FEATURES: ClientFeature[] = [
   themeCenterFeature,
   tabMenuFeature,
   // These decorate surfaces another plugin may own (the explorer, its rows, the
-  // Markdown preview, the file view), so they register after every seat of this
-  // plugin. Most stand themselves down when `dsh-better-sidebar` is the one
-  // providing the affordance; the code outline does not — that plugin has no
-  // symbol list, so it decorates the neighbour's editor alongside the host
-  // preview instead (see `features/outline`).
-  markdownOutlineFeature,
+  // file view), so they register after every seat of this plugin. Most stand
+  // themselves down when `dsh-better-sidebar` is the one providing the
+  // affordance; the code outline does not — that plugin has no symbol list, so
+  // it decorates the neighbour's editor alongside the host preview instead (see
+  // `features/outline`).
   lineJumpFeature,
   outlineFeature,
   explorerMenuFeature,
