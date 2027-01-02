@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MCP 调试页 · 设备视图 · 效果图源文件</title>
+  <!--
+    MCP 调试页「设备视图」的静态 mockup（设计方案 LV040 的效果图源文件）。
+
+    结构按将来的真实实现命名：
+      .smkit-mcpdebug-page            调试页根（既有，page.css），页头与作用域选择器原样复用
+      .smkit-mcpdebug-view-tabs       页头新增的「调试 | 设备」视图切换（view.css）
+      .smkit-mcpdebug-devices         设备视图的页体（devices.css），替换三栏
+    两个 <style>：
+      #smkit-devices-fallbacks  独立打开时的主题变量兜底，取值来自 dsh 0.4.0 浅色主题实测；
+                                注入真实 dsh 页面时不注入这一块，让宿主的真实变量生效。
+      #smkit-devices-style      页面本身的样式，可直接作为实现参考。
+  -->
+  <style id="smkit-devices-fallbacks">
+    :root {
+      --dsw-alias-bg-base: #fff;
+      --dsw-alias-bg-layer-1: #fff;
+      --dsw-alias-bg-layer-2: #fff;
+      --dsw-alias-bg-layer-3: #fff;
+      --dsw-alias-label-primary: #0f1115;
+      --dsw-alias-label-secondary: #61666b;
+      --dsw-alias-label-tertiary: #81858c;
+      --dsw-alias-border-l1: #0000000a;
+      --dsw-alias-border-l2: #0000001a;
+      --dsw-alias-border-l3: #0000001f;
+      --dsw-alias-interactive-bg-hover: #2631480f;
+      --dsw-alias-interactive-bg-hover-solid: #f1f3f5;
+      --dsw-alias-state-business-primary: #4176e6;
+      --dsw-alias-state-success-primary: #22c55e;
+      --dsw-alias-state-warn-primary: #d97706;
+      --dsw-alias-state-error-primary: #ec1313;
+    }
+    html, body { margin: 0; background: #fff; height: 100%; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  </style>
+
+  <style id="smkit-devices-style">
+    /* ===== 调试页壳：与 page.css 相同的尺寸（独立打开时生效；注入真实页面时宿主已有这些规则） ===== */
+    .smkit-mcpdebug-page {
+      --smkit-mcpdebug-devices-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+      display: flex; flex-direction: column; box-sizing: border-box; height: 100%; min-height: 0;
+      padding: 16px 20px 0; color: var(--dsw-alias-label-primary); font-family: inherit; font-size: 12px; line-height: 18px;
+    }
+    .smkit-mcpdebug-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+    .smkit-mcpdebug-page-back {
+      display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 3px 6px;
+      border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary);
+      font: inherit; font-size: 12px; line-height: 18px; cursor: pointer;
+    }
+    .smkit-mcpdebug-page-back:hover { background: var(--dsw-alias-interactive-bg-hover); }
+    .smkit-mcpdebug-page-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 22px; }
+    .smkit-mcpdebug-page-spacer { flex: 1 1 auto; }
+    .smkit-mcpdebug-page-workspace { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+    .smkit-mcpdebug-page-workspace-label { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+    .smkit-mcpdebug-page-workspace-trigger {
+      display: inline-flex; align-items: center; gap: 4px; max-width: 180px; padding: 3px 10px;
+      border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent;
+      color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; line-height: 18px; cursor: pointer;
+    }
+    .smkit-mcpdebug-page-workspace-trigger > svg { color: var(--dsw-alias-label-secondary); }
+    .smkit-ui-button {
+      position: relative; cursor: pointer; font-size: 12px; line-height: 18px; padding: 3px 10px;
+      border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: transparent;
+      color: var(--dsw-alias-label-primary); font-family: inherit;
+    }
+    .smkit-ui-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+    .smkit-mcpdebug-page-intro { margin: 2px 0 12px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+
+    /* ===== view.css：页头的「调试 | 设备」切换，平台 Tabs 的紧凑版 ===== */
+    .smkit-mcpdebug-view-tabs { display: inline-flex; align-items: center; gap: 12px; margin-left: 6px; }
+    .smkit-mcpdebug-view-tab {
+      position: relative; display: inline-flex; align-items: center; padding: 3px 1px 5px;
+      border: 0; border-radius: 2px; background: transparent; color: var(--dsw-alias-label-tertiary);
+      font: inherit; font-size: 12px; line-height: 18px; white-space: nowrap; cursor: pointer;
+    }
+    .smkit-mcpdebug-view-tab:hover,
+    .smkit-mcpdebug-view-tab[data-smkit-active='true'] { color: var(--dsw-alias-label-primary); }
+    .smkit-mcpdebug-view-tab[data-smkit-active='true']::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px 2px 0 0;
+      background: var(--dsw-alias-label-primary);
+    }
+    .smkit-mcpdebug-view-tab:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
+
+    /* ===== devices.css：设备视图的页体，按作用域分组的卡片流，整块滚动 ===== */
+    .smkit-mcpdebug-devices { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px 0 24px; border-top: 1px solid var(--dsw-alias-border-l2); }
+    .smkit-mcpdebug-devices-group { margin-top: 12px; }
+    .smkit-mcpdebug-devices-group-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 2px 8px; }
+    .smkit-mcpdebug-devices-group-title { font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+    .smkit-mcpdebug-devices-group-provider { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
+    .smkit-mcpdebug-devices-group-provider > svg { flex: 0 0 auto; }
+    .smkit-mcpdebug-devices-group-provider-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--smkit-mcpdebug-devices-mono); }
+    .smkit-ui-statedot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-label-tertiary); }
+    .smkit-ui-statedot[data-smkit-status='connected'] { background: var(--dsw-alias-state-success-primary); }
+    .smkit-ui-statedot[data-smkit-status='error'] { background: var(--dsw-alias-state-error-primary); }
+    .smkit-mcpdebug-devices-group-count { margin-left: auto; flex: 0 0 auto; font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+    .smkit-mcpdebug-devices-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; align-items: start; }
+    .smkit-mcpdebug-devices-group-empty { margin: 0; padding: 10px 12px; border: 1px dashed var(--dsw-alias-border-l3); border-radius: 8px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+    .smkit-mcpdebug-devices-group-empty > svg { vertical-align: -2px; margin-right: 4px; color: var(--dsw-alias-state-warn-primary); }
+
+    /* 设备卡片 */
+    .smkit-mcpdebug-devices-card {
+      display: flex; flex-direction: column; min-width: 0; box-sizing: border-box;
+      padding: 12px 12px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px;
+      background: var(--dsw-alias-bg-layer-1);
+    }
+    .smkit-mcpdebug-devices-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .smkit-mcpdebug-devices-card-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--smkit-mcpdebug-devices-mono); font-size: 13px; font-weight: 600; line-height: 20px; }
+    .smkit-mcpdebug-devices-card-badge { flex: 0 0 auto; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); color: var(--dsw-alias-state-business-primary); font-size: 11px; line-height: 16px; }
+    .smkit-mcpdebug-devices-icon-button {
+      display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: auto;
+      border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary); cursor: pointer; padding: 0;
+    }
+    .smkit-mcpdebug-devices-icon-button:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+
+    .smkit-mcpdebug-devices-channels { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+    .smkit-mcpdebug-devices-channel { display: grid; grid-template-columns: 10px 36px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 12px; line-height: 18px; }
+    .smkit-mcpdebug-devices-channel-dot { width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: var(--dsw-alias-label-primary); }
+    .smkit-mcpdebug-devices-channel[data-smkit-enabled='false'] .smkit-mcpdebug-devices-channel-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--dsw-alias-label-tertiary); }
+    .smkit-mcpdebug-devices-channel-label { color: var(--dsw-alias-label-secondary); }
+    .smkit-mcpdebug-devices-channel-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--smkit-mcpdebug-devices-mono); }
+    .smkit-mcpdebug-devices-channel-value small { font-family: inherit; font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+    .smkit-mcpdebug-devices-channel[data-smkit-enabled='false'] .smkit-mcpdebug-devices-channel-value { font-family: inherit; color: var(--dsw-alias-label-tertiary); }
+
+    .smkit-mcpdebug-devices-card-foot { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 7px; border-top: 1px solid var(--dsw-alias-border-l1); font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
+    .smkit-mcpdebug-devices-card-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .smkit-mcpdebug-devices-card-actions { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; flex: 0 0 auto; }
+    .smkit-mcpdebug-devices-card-action { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; line-height: 16px; cursor: pointer; }
+    .smkit-mcpdebug-devices-card-action:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+
+    /* 展开后的完整字段（宿主对 dl/dt/dd 有默认外边距与字号，这里显式归零） */
+    .smkit-mcpdebug-devices-card-detail { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 10px; margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--dsw-alias-interactive-bg-hover-solid); font-size: 11px; line-height: 16px; }
+    .smkit-mcpdebug-devices-card-detail dt { margin: 0; padding: 0; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); white-space: nowrap; }
+    .smkit-mcpdebug-devices-card-detail dd { margin: 0; padding: 0; font-size: 11px; line-height: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); }
+    .smkit-mcpdebug-devices-card-detail dd.mono { font-family: var(--smkit-mcpdebug-devices-mono); }
+    .smkit-mcpdebug-devices-card-detail dd.masked { color: var(--dsw-alias-label-secondary); }
+  </style>
+</head>
+<body>
+  <!-- 以下整块即注入真实 dsh 页面的片段 -->
+  <div id="smkit-devices-mockup">
+    <div class="smkit-mcpdebug-page">
+
+      <div class="smkit-mcpdebug-page-head">
+        <button class="smkit-mcpdebug-page-back" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          <span>返回会话</span>
+        </button>
+        <h2 class="smkit-mcpdebug-page-title">MCP 调试</h2>
+        <div class="smkit-mcpdebug-view-tabs" role="tablist" aria-label="视图">
+          <button class="smkit-mcpdebug-view-tab" type="button" role="tab" aria-selected="false">调试</button>
+          <button class="smkit-mcpdebug-view-tab" type="button" role="tab" aria-selected="true" data-smkit-active="true">设备</button>
+        </div>
+        <span class="smkit-mcpdebug-page-spacer" aria-hidden="true"></span>
+        <div class="smkit-mcpdebug-page-workspace">
+          <span class="smkit-mcpdebug-page-workspace-label">查看工作区</span>
+          <button class="smkit-mcpdebug-page-workspace-trigger" type="button" title="全部：全局层与每个工作区">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+            <span class="smkit-mcpdebug-page-workspace-value">全部</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <button class="smkit-ui-button" type="button">刷新</button>
+      </div>
+      <p class="smkit-mcpdebug-page-intro">当前作用域内已连接的 MCP 各配置了哪些设备、走哪条通道。只读：不配置设备、不发起连接；要看单台服务器的工具与原始返回，切回「调试」。</p>
+
+      <div class="smkit-mcpdebug-devices">
+
+        <!-- 全局层（示意） -->
+        <section class="smkit-mcpdebug-devices-group">
+          <div class="smkit-mcpdebug-devices-group-head">
+            <span class="smkit-mcpdebug-devices-group-title">全局</span>
+            <span class="smkit-mcpdebug-devices-group-provider" title="全局层 · 所有会话共用一条连接">
+              <span class="smkit-ui-statedot" data-smkit-status="connected" aria-hidden="true"></span>
+              <span class="smkit-mcpdebug-devices-group-provider-name">embedded-board</span>
+            </span>
+            <span class="smkit-mcpdebug-devices-group-count">2 台设备</span>
+          </div>
+          <div class="smkit-mcpdebug-devices-grid">
+            <article class="smkit-mcpdebug-devices-card">
+              <div class="smkit-mcpdebug-devices-card-head">
+                <span class="smkit-mcpdebug-devices-card-name" title="lab-rk3568">lab-rk3568</span>
+                <span class="smkit-mcpdebug-devices-card-badge">默认</span>
+                <button class="smkit-mcpdebug-devices-icon-button" type="button" title="复制设备名" aria-label="复制设备名">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+              </div>
+              <div class="smkit-mcpdebug-devices-channels">
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">SSH</span><span class="smkit-mcpdebug-devices-channel-value">root@192.168.16.103:22</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">串口</span><span class="smkit-mcpdebug-devices-channel-value" title="登录 root">COM5 @ 115200</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">ADB</span><span class="smkit-mcpdebug-devices-channel-value">未绑定</span></div>
+              </div>
+              <div class="smkit-mcpdebug-devices-card-foot">
+                <span class="smkit-mcpdebug-devices-card-from">来自 embedded-board · 21 ms</span>
+                <span class="smkit-mcpdebug-devices-card-actions">
+                  <button class="smkit-mcpdebug-devices-card-action" type="button" title="切到「调试」并选中这台服务器">调试此服务器</button>
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">展开<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                </span>
+              </div>
+            </article>
+
+            <article class="smkit-mcpdebug-devices-card">
+              <div class="smkit-mcpdebug-devices-card-head">
+                <span class="smkit-mcpdebug-devices-card-name" title="lab-stm32">lab-stm32</span>
+                <button class="smkit-mcpdebug-devices-icon-button" type="button" title="复制设备名" aria-label="复制设备名">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+              </div>
+              <div class="smkit-mcpdebug-devices-channels">
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">SSH</span><span class="smkit-mcpdebug-devices-channel-value">未启用</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">串口</span><span class="smkit-mcpdebug-devices-channel-value">COM6 @ 115200 <small>· CRLF</small></span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">ADB</span><span class="smkit-mcpdebug-devices-channel-value">未绑定</span></div>
+              </div>
+              <div class="smkit-mcpdebug-devices-card-foot">
+                <span class="smkit-mcpdebug-devices-card-from">来自 embedded-board · 21 ms</span>
+                <span class="smkit-mcpdebug-devices-card-actions">
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">调试此服务器</button>
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">展开<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                </span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- 工作区层：embedded-mcp-toolkit，真实设备配置（实际有 15 台，示意前 6 台） -->
+        <section class="smkit-mcpdebug-devices-group">
+          <div class="smkit-mcpdebug-devices-group-head">
+            <span class="smkit-mcpdebug-devices-group-title" title="E:\AI\embedded-mcp-toolkit">工作区 · embedded-mcp-toolkit</span>
+            <span class="smkit-mcpdebug-devices-group-provider" title="该工作区的 MCP 实例，独立进程、独立配置">
+              <span class="smkit-ui-statedot" data-smkit-status="connected" aria-hidden="true"></span>
+              <span class="smkit-mcpdebug-devices-group-provider-name">embedded-board</span>
+            </span>
+            <span class="smkit-mcpdebug-devices-group-count">15 台设备</span>
+          </div>
+          <div class="smkit-mcpdebug-devices-grid">
+
+            <article class="smkit-mcpdebug-devices-card">
+              <div class="smkit-mcpdebug-devices-card-head">
+                <span class="smkit-mcpdebug-devices-card-name" title="board-a">board-a</span>
+                <span class="smkit-mcpdebug-devices-card-badge">默认</span>
+                <button class="smkit-mcpdebug-devices-icon-button" type="button" title="复制设备名" aria-label="复制设备名">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+              </div>
+              <div class="smkit-mcpdebug-devices-channels">
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">SSH</span><span class="smkit-mcpdebug-devices-channel-value">root@192.168.16.109:22</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">串口</span><span class="smkit-mcpdebug-devices-channel-value">COM4 @ 115200</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">ADB</span><span class="smkit-mcpdebug-devices-channel-value">未绑定</span></div>
+              </div>
+              <!-- 展开态：完整字段 -->
+              <dl class="smkit-mcpdebug-devices-card-detail">
+                <dt>SSH 密钥提供</dt><dd class="mono">file · ./.embedded/configs/challenge.txt · 轮询 500 ms</dd>
+                <dt>串口登录</dt><dd class="mono">root</dd>
+                <dt>串口密钥提供</dt><dd class="mono">file · ./.embedded/configs/challenge.txt · 轮询 500 ms</dd>
+                <dt>口令</dt><dd class="masked">已设置，不显示（SSH / 串口）</dd>
+              </dl>
+              <div class="smkit-mcpdebug-devices-card-foot">
+                <span class="smkit-mcpdebug-devices-card-from">来自 embedded-board · 18 ms</span>
+                <span class="smkit-mcpdebug-devices-card-actions">
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">调试此服务器</button>
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">收起<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+                </span>
+              </div>
+            </article>
+
+            <article class="smkit-mcpdebug-devices-card">
+              <div class="smkit-mcpdebug-devices-card-head">
+                <span class="smkit-mcpdebug-devices-card-name" title="board-b">board-b</span>
+                <button class="smkit-mcpdebug-devices-icon-button" type="button" title="复制设备名" aria-label="复制设备名">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+              </div>
+              <div class="smkit-mcpdebug-devices-channels">
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">SSH</span><span class="smkit-mcpdebug-devices-channel-value">root@192.168.16.105:22</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">串口</span><span class="smkit-mcpdebug-devices-channel-value">COM3 @ 115200</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">ADB</span><span class="smkit-mcpdebug-devices-channel-value">未绑定</span></div>
+              </div>
+              <div class="smkit-mcpdebug-devices-card-foot">
+                <span class="smkit-mcpdebug-devices-card-from">来自 embedded-board · 18 ms</span>
+                <span class="smkit-mcpdebug-devices-card-actions">
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">调试此服务器</button>
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">展开<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                </span>
+              </div>
+            </article>
+
+            <article class="smkit-mcpdebug-devices-card">
+              <div class="smkit-mcpdebug-devices-card-head">
+                <span class="smkit-mcpdebug-devices-card-name" title="board-cnb">board-cnb</span>
+                <button class="smkit-mcpdebug-devices-icon-button" type="button" title="复制设备名" aria-label="复制设备名">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+              </div>
+              <div class="smkit-mcpdebug-devices-channels">
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">SSH</span><span class="smkit-mcpdebug-devices-channel-value" title="cnb-op8-1k2jicgbt-001.0a421cc7-855a-4f56-9e2d-ee15acf4d22c-3so@cnb.space:22">cnb-op8-1k2jicgbt-001.0a421cc7-…@cnb.space:22</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">串口</span><span class="smkit-mcpdebug-devices-channel-value">未启用</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">ADB</span><span class="smkit-mcpdebug-devices-channel-value">未绑定</span></div>
+              </div>
+              <div class="smkit-mcpdebug-devices-card-foot">
+                <span class="smkit-mcpdebug-devices-card-from">来自 embedded-board · 18 ms</span>
+                <span class="smkit-mcpdebug-devices-card-actions">
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">调试此服务器</button>
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">展开<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                </span>
+              </div>
+            </article>
+
+            <article class="smkit-mcpdebug-devices-card">
+              <div class="smkit-mcpdebug-devices-card-head">
+                <span class="smkit-mcpdebug-devices-card-name" title="board-nossh">board-nossh</span>
+                <button class="smkit-mcpdebug-devices-icon-button" type="button" title="复制设备名" aria-label="复制设备名">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+              </div>
+              <div class="smkit-mcpdebug-devices-channels">
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">SSH</span><span class="smkit-mcpdebug-devices-channel-value">未启用</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">串口</span><span class="smkit-mcpdebug-devices-channel-value">sumu@COM3 @ 115200</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">ADB</span><span class="smkit-mcpdebug-devices-channel-value">未绑定</span></div>
+              </div>
+              <div class="smkit-mcpdebug-devices-card-foot">
+                <span class="smkit-mcpdebug-devices-card-from">来自 embedded-board · 18 ms</span>
+                <span class="smkit-mcpdebug-devices-card-actions">
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">调试此服务器</button>
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">展开<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                </span>
+              </div>
+            </article>
+
+            <article class="smkit-mcpdebug-devices-card">
+              <div class="smkit-mcpdebug-devices-card-head">
+                <span class="smkit-mcpdebug-devices-card-name" title="board-virt">board-virt</span>
+                <button class="smkit-mcpdebug-devices-icon-button" type="button" title="复制设备名" aria-label="复制设备名">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+              </div>
+              <div class="smkit-mcpdebug-devices-channels">
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">SSH</span><span class="smkit-mcpdebug-devices-channel-value">root@127.0.0.1:2222</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">串口</span><span class="smkit-mcpdebug-devices-channel-value" title="TCP 端点，波特率不适用">tcp://127.0.0.1:4444</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">ADB</span><span class="smkit-mcpdebug-devices-channel-value">未绑定</span></div>
+              </div>
+              <div class="smkit-mcpdebug-devices-card-foot">
+                <span class="smkit-mcpdebug-devices-card-from">来自 embedded-board · 18 ms</span>
+                <span class="smkit-mcpdebug-devices-card-actions">
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">调试此服务器</button>
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">展开<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                </span>
+              </div>
+            </article>
+
+            <article class="smkit-mcpdebug-devices-card">
+              <div class="smkit-mcpdebug-devices-card-head">
+                <span class="smkit-mcpdebug-devices-card-name" title="stm32">stm32</span>
+                <button class="smkit-mcpdebug-devices-icon-button" type="button" title="复制设备名" aria-label="复制设备名">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+              </div>
+              <div class="smkit-mcpdebug-devices-channels">
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">SSH</span><span class="smkit-mcpdebug-devices-channel-value">未启用</span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="true"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">串口</span><span class="smkit-mcpdebug-devices-channel-value">COM4 @ 115200 <small>· CRLF</small></span></div>
+                <div class="smkit-mcpdebug-devices-channel" data-smkit-enabled="false"><span class="smkit-mcpdebug-devices-channel-dot"></span><span class="smkit-mcpdebug-devices-channel-label">ADB</span><span class="smkit-mcpdebug-devices-channel-value">未绑定</span></div>
+              </div>
+              <div class="smkit-mcpdebug-devices-card-foot">
+                <span class="smkit-mcpdebug-devices-card-from">来自 embedded-board · 18 ms</span>
+                <span class="smkit-mcpdebug-devices-card-actions">
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">调试此服务器</button>
+                  <button class="smkit-mcpdebug-devices-card-action" type="button">展开<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                </span>
+              </div>
+            </article>
+
+          </div>
+        </section>
+
+        <!-- 未连接的工作区 -->
+        <section class="smkit-mcpdebug-devices-group">
+          <div class="smkit-mcpdebug-devices-group-head">
+            <span class="smkit-mcpdebug-devices-group-title" title="E:\AI\agent-code">工作区 · agent-code</span>
+            <span class="smkit-mcpdebug-devices-group-count">0 台设备</span>
+          </div>
+          <p class="smkit-mcpdebug-devices-group-empty">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            未连接：embedded-board（已配置）— 打开该工作区的会话后可读取设备
+          </p>
+        </section>
+
+      </div>
+    </div>
+  </div>
+</body>
+</html>

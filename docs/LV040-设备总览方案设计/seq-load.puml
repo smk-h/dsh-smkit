@@ -1,0 +1,71 @@
+@startuml 设备页加载时序
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam ArrowColor #5A5A5A
+skinparam ArrowFontColor #333333
+skinparam ArrowFontSize 12
+skinparam SequenceParticipantBorderColor #7A93BE
+skinparam SequenceParticipantBackgroundColor #DCE9FB
+skinparam SequenceParticipantFontColor #1F2933
+skinparam SequenceLifeLineBorderColor #7A93BE
+skinparam SequenceGroupBackgroundColor #F7F9FC
+skinparam SequenceGroupBorderColor #7A93BE
+skinparam NoteBackgroundColor #FFFBE6
+skinparam NoteBorderColor #E0B400
+skinparam NoteFontColor #5C4A00
+
+title 设备视图：从打开到渲染；切换作用域只做本地过滤
+
+actor "用户" as U
+participant "MCP 调试页\n设备视图 (client 半区)" as P
+participant "dsh 宿主\n/smkit/api/*" as R
+participant "全局层实例\nembedded-mcp-toolkit" as G
+participant "工作区 X 实例\nembedded-mcp-toolkit" as W
+
+== 打开视图 ==
+
+U -> P : 点击左栏「MCP 调试」→ 切到「设备」
+P -> P : 读当前会话所属工作区\n作为默认作用域
+P -> R : GET /servers + /workspaces
+R --> P : 服务器状态 · 作用域选项
+P -> R : GET /devices
+
+== 宿主扇出：每台提供者两次 tools/call，各提供者并行 ==
+
+R -> R : 扫描已连接快照\n挑出 tools 含 device_info_tool 的服务器
+
+par 全局层实例
+  R -[#2F6FD6,bold]-> G : **tools/call** device_info_tool {device:"all"}
+  G --> R : 文本：每台设备一段\n「Device: board-a」「Device: board-b」…
+  R -[#2F6FD6,bold]-> G : **tools/call** device_info_tool {}
+  G --> R : 文本：Device: board-a（默认设备）
+else 工作区层实例
+  R -[#2F6FD6,bold]-> W : **tools/call** device_info_tool {device:"all"}
+  W --> R : 文本
+  R -[#2F6FD6,bold]-> W : **tools/call** device_info_tool {}
+  W --> R : 文本
+end
+
+note over R, W
+  <b>tools/call</b> 每台提供者两次、并行发出：
+  {device:"all"} 拿全部设备的清单；
+  {}（无参）拿默认设备名，只用来打「默认」徽标
+end note
+
+R -> R : 解析 → 脱敏 password / loginPassword\n→ 每条设备打上 scope
+R --> P : 200 { providers: [...] }
+
+P -> P : 按作用域分组 → 渲染设备卡片
+
+== 切换作用域 ==
+
+U -> P : 选择「工作区 · X」
+note over P
+  本地过滤 providers[].scope == X
+  不发任何请求
+end note
+P -> P : 只渲染该工作区的分组
+
+@enduml
