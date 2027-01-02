@@ -16,20 +16,32 @@
  * State is per mount and deliberately not persisted: a debug page that came back
  * with yesterday's server selected, or with half-typed arguments in a form whose
  * tool no longer exists, would be lying about what is on the other end.
+ *
+ * Two bodies share the header (the scope picker and Refresh serve both): the
+ * three columns, and the devices view — one aggregated read of what each
+ * connected server has configured (`DeviceBoard`), taken when the view is
+ * entered and again only when the set of providers changes. Which body is on is
+ * a preference rather than page state, so it alone is remembered in
+ * `localStorage` and read back on the next mount.
  */
 
 import { createChevronLeftIcon } from '../../../platform/icons/ChevronLeftIcon'
 import { createFolderIcon } from '../../../platform/icons/FolderIcon'
 import { createMonitorIcon } from '../../../platform/icons/MonitorIcon'
 import { createIconSelect } from '../../../platform/ui/IconSelect'
+import { createTabs, type TabsClasses } from '../../../platform/ui/Tabs'
 import { watchTipBoundaries } from '../../../platform/ui/tip'
+import { createDeviceBoard } from './DeviceBoard'
 import { createServerColumn } from './ServerColumn'
 import { createToolColumn } from './ToolColumn'
 import { createToolDetail, type ParamMode } from './ToolDetail'
 import { buildArguments, fieldsOf, parseRawArguments, seedArguments } from '../schema'
 import { isTransientStatus } from '../status'
+import { DEVICE_INFO_TOOL } from '../../../../shared/mcp/devices'
 import type { ClientDeps, Translator } from '../../../platform/types'
 import type { IconSelectClasses } from '../../../platform/ui/IconSelect'
+import type { DeviceProviderView, DevicesResponse } from '../../../../shared/mcp/devices'
+import type { DeviceGroup, DormantServer } from './DeviceBoard'
 import type { LocalRefusal } from '../schema'
 import type {
   CallOutcome,
@@ -76,11 +88,59 @@ const ALL_WORKSPACES = ''
 /** Filter value for the profile-wide tier only; not a valid workspace path. */
 const GLOBAL_SCOPE = '@global'
 
+/** Where the view the reader last left the page on is remembered between mounts. */
+const VIEW_CACHE_KEY = 'smkit.mcp-debug.view'
+
+/** The two bodies the page's header can sit over. */
+type PageView = 'debug' | 'devices'
+
+/** The remembered view; Debug for a browser that never chose, or cannot say. */
+function rememberedView(): PageView {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(VIEW_CACHE_KEY) === 'devices'
+      ? 'devices'
+      : 'debug'
+  } catch {
+    return 'debug'
+  }
+}
+
+/** Remember the view for the next mount. A storage that refuses costs a click, nothing else. */
+function rememberView(view: PageView): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(VIEW_CACHE_KEY, view)
+  } catch {
+    // Storage disabled (private mode, a hardened profile): the next mount opens on Debug.
+  }
+}
+
 /** Compact trigger family for the header's workspace picker (see page.css). */
 const WORKSPACE_PICKER_CLASSES: IconSelectClasses = {
   root: 'smkit-mcpdebug-page-workspace-picker',
   trigger: 'smkit-mcpdebug-page-workspace-trigger',
   label: 'smkit-mcpdebug-page-workspace-value',
+}
+
+/** Compact underline family for the header's view switch (see view.css). */
+const VIEW_TABS_CLASSES: TabsClasses = {
+  root: 'smkit-mcpdebug-view-tabs',
+  tab: 'smkit-mcpdebug-view-tab',
+}
+
+/** What the device view knows: the last read, and the providers it no longer covers. */
+interface DeviceRead {
+  /** The last answer; null until the first read lands. */
+  current: DevicesResponse | null
+  /** Providers a later read did not mention. Their last answer stays on screen
+   * while `/servers` says their server is not connected (`DeviceBoard`). */
+  retired: DeviceProviderView[]
+}
+
+/** The list with earlier duplicates of a provider dropped, so the newest answer wins. */
+function latestPerProvider(list: DeviceProviderView[]): DeviceProviderView[] {
+  const byId = new Map<string, DeviceProviderView>()
+  for (const provider of list) byId.set(provider.id, provider)
+  return [...byId.values()]
 }
 
 /** Optimistic status shown for one server between a click and fresh poll data. */
@@ -207,9 +267,11 @@ export function createMcpDebugPage(
   const FolderIcon = createFolderIcon(deps)
   const MonitorIcon = createMonitorIcon(deps)
   const IconSelect = createIconSelect(deps)
+  const Tabs = createTabs(deps)
   const ServerColumn = createServerColumn(deps)
   const ToolColumn = createToolColumn(deps)
   const ToolDetail = createToolDetail(deps)
+  const DeviceBoard = createDeviceBoard(deps)
 
   return function McpDebugPage(props: { t?: Translator }): JSX.Element {
     // The slot hands the registration's namespace-bound translator down as
@@ -242,10 +304,23 @@ export function createMcpDebugPage(
     /** Click-time status overlays until a fresh poll observes the server settle. */
     const [statusPreviews, setStatusPreviews] = react.useState<Map<string, StatusPreview>>(new Map())
 
+    // The devices view. Which body is on is a preference (remembered across
+    // mounts); everything else about the view is per mount, like the rest.
+    const [view, setViewState] = react.useState<PageView>(rememberedView)
+    const [deviceRead, setDeviceRead] = react.useState<DeviceRead>({ current: null, retired: [] })
+    const [devicesLoading, setDevicesLoading] = react.useState(false)
+    /** Why the last read failed: an HTTP status, or the empty string when the host did not answer. */
+    const [devicesError, setDevicesError] = react.useState<string | null>(null)
+    /** The provider set the last device read was made for; null until the view is entered. */
+    const [requestedKey, setRequestedKey] = react.useState<string | null>(null)
+    /** Whether a `/servers` poll has settled; the device read waits for it (see the effect). */
+    const [stateRead, setStateRead] = react.useState(false)
+
     const refreshAll = react.useCallback(() => {
       const requestedAt = Date.now()
       Promise.all([api('/servers'), api('/workspaces')])
         .then(([serversResult, workspacesResult]) => {
+          setStateRead(true)
           const nextServers = serversResult.ok ? serversResult.body.servers ?? [] : undefined
           const nextWorkspaces = workspacesResult.ok ? workspacesResult.body.workspaces ?? [] : undefined
           if (nextServers !== undefined) setServers(nextServers)
@@ -269,7 +344,9 @@ export function createMcpDebugPage(
             return next.size === previews.size ? previews : next
           })
         })
-        .catch(() => {})
+        .catch(() => {
+          setStateRead(true)
+        })
     }, [])
 
     /** Overlay a click-time preview status onto one polled server status. */
@@ -295,6 +372,48 @@ export function createMcpDebugPage(
           if (result.ok) setNotifications(result.body.notifications ?? [])
         })
         .catch(() => {})
+    }, [])
+
+    /**
+     * Read every provider once. `key` is the provider set the read is made for
+     * (see the effect below): the page remembers it so the same set is not
+     * asked for twice.
+     */
+    const refreshDevices = react.useCallback((key: string) => {
+      setRequestedKey(key)
+      setDevicesLoading(true)
+      api('/devices')
+        .then((result) => {
+          setDevicesLoading(false)
+          if (!result.ok) {
+            setDevicesError(String(result.status))
+            return
+          }
+          const providers: DeviceProviderView[] = Array.isArray(result.body.providers)
+            ? result.body.providers
+            : []
+          const next: DevicesResponse = {
+            providers,
+            at: typeof result.body.at === 'number' ? result.body.at : Date.now(),
+          }
+          setDeviceRead((previous) => ({
+            current: next,
+            // A provider this read did not mention is retired, not dropped: the
+            // host skips servers without a live connection, and the last answer
+            // under a dimmed dot is better than a hole while one reconnects.
+            retired: latestPerProvider([
+              ...previous.retired.filter((kept) => !providers.some((fresh) => fresh.id === kept.id)),
+              ...(previous.current?.providers ?? []).filter(
+                (kept) => !providers.some((fresh) => fresh.id === kept.id),
+              ),
+            ]),
+          }))
+          setDevicesError(null)
+        })
+        .catch(() => {
+          setDevicesLoading(false)
+          setDevicesError('')
+        })
     }, [])
 
     // Flatten both tiers once per render; every column reads the same list.
@@ -363,6 +482,59 @@ export function createMcpDebugPage(
       null
     const selectedKey = selected === null ? '' : selected.id
 
+    // The device view's inputs, all read off the same poll.
+    //
+    // Every connected server whose snapshot lists the inventory tool, over every
+    // scope — the read is aggregate, so a scope change never costs a request.
+    // Joined into one string, this is the set a `/devices` read covers; when it
+    // changes (a workspace opened, a provider dropped, one reconnected), the
+    // view reads again.
+    const everyServer = allGroups.flatMap((group) => group.servers)
+    const providerKey = everyServer
+      .filter(
+        (server) => server.status === 'connected' && server.tools.some((tool) => tool.name === DEVICE_INFO_TOOL),
+      )
+      .map((server) => server.id)
+      .sort()
+      .join(',')
+    const serverStatus: Record<string, ServerStatus> = {}
+    for (const server of everyServer) serverStatus[server.id] = server.status
+    const current = deviceRead.current
+    const currentProviders = current?.providers ?? []
+    const inScope = (scope: string): boolean => {
+      if (workspaceFilterValue === ALL_WORKSPACES) return true
+      if (workspaceFilterValue === GLOBAL_SCOPE) return scope === ''
+      return sameWorkspacePath(scope, workspaceFilterValue)
+    }
+    // A retired provider stays on screen only while its server is listed and not
+    // connected; one whose server is back is about to be replaced by a fresh read.
+    const retired = deviceRead.retired.filter(
+      (provider) =>
+        !currentProviders.some((fresh) => fresh.id === provider.id) &&
+        serverStatus[provider.id] !== undefined &&
+        serverStatus[provider.id] !== 'connected',
+    )
+    const deviceGroups: DeviceGroup[] = []
+    for (const provider of [...currentProviders, ...retired].filter((entry) => inScope(entry.scope))) {
+      const path = provider.scope
+      let group = deviceGroups.find((entry) => entry.path === path)
+      if (group === undefined) {
+        group = {
+          key: path === '' ? 'global' : path,
+          label: path === '' ? t('groupGlobal') : t('groupWorkspace', { name: baseName(path) }),
+          path,
+          providers: [],
+        }
+        deviceGroups.push(group)
+      }
+      group.providers.push(provider)
+    }
+    // The servers in scope that are not connected: the empty state names them,
+    // because a connected one is the only kind the host can ask.
+    const dormant: DormantServer[] = all
+      .filter((server) => server.status !== 'connected')
+      .map((server) => ({ name: server.name, status: server.status }))
+
     // Two clocks, one per payload size: the state read is 37 KB of schemas, the
     // ring read is 20 bytes. Waking both at the fast rate would pay for the
     // expensive one twenty times a minute to stay current about things that
@@ -374,11 +546,23 @@ export function createMcpDebugPage(
     }, [refreshAll])
 
     react.useEffect(() => {
-      if (selectedKey === '') return undefined
+      // Only the three-column view has a selected server to listen to.
+      if (view !== 'debug' || selectedKey === '') return undefined
       refreshNotifications(selectedKey)
       const timer = setInterval(() => refreshNotifications(selectedKey), NOTIFY_REFRESH_MS)
       return () => clearInterval(timer)
-    }, [refreshNotifications, selectedKey])
+    }, [refreshNotifications, selectedKey, view])
+
+    // When the device view reads: on entering it, and then whenever the
+    // provider set differs from the one the last read was made for — never on
+    // a timer, because each read costs two `tools/call` per provider and device
+    // configuration barely changes. The first poll has to settle first, or the
+    // read would key on an empty set and repeat the moment the servers land.
+    react.useEffect(() => {
+      if (view !== 'devices' || !stateRead) return
+      if (requestedKey !== null && requestedKey === providerKey) return
+      refreshDevices(providerKey)
+    }, [view, stateRead, providerKey, requestedKey, refreshDevices])
 
     // The workspace picker's path bubble is clamped against clip edges the
     // same way the settings pages clamp theirs (see platform/ui/tip).
@@ -409,6 +593,23 @@ export function createMcpDebugPage(
       setOutcome(null)
       setNotifications([])
       refreshNotifications(id)
+    }
+
+    /** Switch the body under the header. The scope filter stays as it is, so a workspace picked in one view is the one the other shows. */
+    const changeView = (next: PageView): void => {
+      if (next === view) return
+      setViewState(next)
+      rememberView(next)
+      // Entering the view reads once even when the provider set has not moved.
+      setRequestedKey(null)
+    }
+
+    /** The card's "debug this server": back to the columns with that server selected. */
+    const debugServer = (id: string): void => {
+      if (view !== 'debug') changeView('debug')
+      // The provider sits inside the current scope filter, or the card would not
+      // have been drawn, so the selection lands on it.
+      pickServer(id)
     }
 
     /** Change the workspace filter and keep the selection inside its scope. */
@@ -580,6 +781,16 @@ export function createMcpDebugPage(
             </button>
           )}
           <h2 className="smkit-mcpdebug-page-title">{t('pageTitle')}</h2>
+          <Tabs
+            tabs={[
+              { id: 'debug', label: t('viewDebug') },
+              { id: 'devices', label: t('viewDevices') },
+            ]}
+            active={view}
+            onChange={(next) => changeView(next as PageView)}
+            ariaLabel={t('viewSwitchLabel')}
+            classes={VIEW_TABS_CLASSES}
+          />
           <span className="smkit-mcpdebug-page-spacer" aria-hidden="true" />
           <div className="smkit-mcpdebug-page-workspace">
             <span className="smkit-mcpdebug-page-workspace-label">{t('viewWorkspace')}</span>
@@ -596,87 +807,110 @@ export function createMcpDebugPage(
             type="button"
             onClick={() => {
               refreshAll()
-              refreshNotifications(selectedKey)
+              // Each body refreshes what only it shows: the ring for the columns,
+              // the aggregated read for the devices view.
+              if (view === 'debug') refreshNotifications(selectedKey)
+              else refreshDevices(providerKey)
             }}
           >
             {t('refresh')}
           </button>
         </div>
-        <p className="smkit-mcpdebug-page-intro">{t('pageIntro')}</p>
-        <div className="smkit-mcpdebug-page-body">
-          <ServerColumn
+        <p className="smkit-mcpdebug-page-intro">{t(view === 'debug' ? 'pageIntro' : 'devicesIntro')}</p>
+        {view === 'devices' ? (
+          <DeviceBoard
             t={t}
-            groups={groups}
-            selectedId={selectedKey}
-            emptyText={t(filteredToWorkspace ? 'serversEmptyWorkspace' : 'serversEmpty')}
-            busyAction={actionBusy}
-            onSelect={pickServer}
-            onRestart={(server) => act(server, 'restart')}
-            onStop={(server) => act(server, 'stop')}
+            groups={deviceGroups}
+            loaded={current !== null}
+            loading={devicesLoading}
+            error={
+              devicesError === null
+                ? null
+                : devicesError === ''
+                  ? t('devicesUnreachable')
+                  : t('devicesFailed', { status: devicesError })
+            }
+            serverStatus={serverStatus}
+            dormant={dormant}
+            copyText={copyText}
+            onDebug={debugServer}
           />
-          <ToolColumn
-            t={t}
-            server={selected}
-            tools={tools}
-            query={query}
-            selectedTool={toolName}
-            busy={running}
-            notConnected={selected !== null && selected.status !== 'connected'}
-            history={history}
-            onQuery={setQuery}
-            onSelectTool={pickTool}
-            onRefresh={refreshAll}
-            onPickHistory={(row) => {
-              setToolName(row.tool)
-              setOutcome({
-                ok: row.ok,
-                durationMs: row.durationMs,
-                result: row.result,
-                error: row.error,
-              })
-            }}
-            onClearHistory={() => setHistory([])}
-          />
-          <ToolDetail
-            t={t}
-            tool={tool}
-            fields={fields}
-            mode={mode}
-            values={values}
-            rawText={rawText}
-            running={running}
-            outcome={outcome}
-            copyState={copyState}
-            notifications={notifications}
-            notConnected={selected !== null && selected.status !== 'connected'}
-            onMode={switchMode}
-            invalid={invalid}
-            rawError={rawError}
-            onValue={(name, value) => {
-              setValues({ ...values, [name]: value })
-              if (invalid[name] === undefined) return
-              const next = { ...invalid }
-              delete next[name]
-              setInvalid(next)
-            }}
-            onRawText={(text) => {
-              setRawText(text)
-              if (rawError !== null) setRawError(null)
-            }}
-            onRun={run}
-            onCopy={copyInput}
-            onClearInput={clearInput}
-            onClearNotifications={() => {
-              const id = selectedKey
-              setNotifications([])
-              if (id === '') return
-              api('/debug/notifications/clear', {
-                method: 'POST',
-                body: JSON.stringify({ id }),
-              }).catch(() => {})
-            }}
-          />
-        </div>
+        ) : (
+          <div className="smkit-mcpdebug-page-body">
+            <ServerColumn
+              t={t}
+              groups={groups}
+              selectedId={selectedKey}
+              emptyText={t(filteredToWorkspace ? 'serversEmptyWorkspace' : 'serversEmpty')}
+              busyAction={actionBusy}
+              onSelect={pickServer}
+              onRestart={(server) => act(server, 'restart')}
+              onStop={(server) => act(server, 'stop')}
+            />
+            <ToolColumn
+              t={t}
+              server={selected}
+              tools={tools}
+              query={query}
+              selectedTool={toolName}
+              busy={running}
+              notConnected={selected !== null && selected.status !== 'connected'}
+              history={history}
+              onQuery={setQuery}
+              onSelectTool={pickTool}
+              onRefresh={refreshAll}
+              onPickHistory={(row) => {
+                setToolName(row.tool)
+                setOutcome({
+                  ok: row.ok,
+                  durationMs: row.durationMs,
+                  result: row.result,
+                  error: row.error,
+                })
+              }}
+              onClearHistory={() => setHistory([])}
+            />
+            <ToolDetail
+              t={t}
+              tool={tool}
+              fields={fields}
+              mode={mode}
+              values={values}
+              rawText={rawText}
+              running={running}
+              outcome={outcome}
+              copyState={copyState}
+              notifications={notifications}
+              notConnected={selected !== null && selected.status !== 'connected'}
+              onMode={switchMode}
+              invalid={invalid}
+              rawError={rawError}
+              onValue={(name, value) => {
+                setValues({ ...values, [name]: value })
+                if (invalid[name] === undefined) return
+                const next = { ...invalid }
+                delete next[name]
+                setInvalid(next)
+              }}
+              onRawText={(text) => {
+                setRawText(text)
+                if (rawError !== null) setRawError(null)
+              }}
+              onRun={run}
+              onCopy={copyInput}
+              onClearInput={clearInput}
+              onClearNotifications={() => {
+                const id = selectedKey
+                setNotifications([])
+                if (id === '') return
+                api('/debug/notifications/clear', {
+                  method: 'POST',
+                  body: JSON.stringify({ id }),
+                }).catch(() => {})
+              }}
+            />
+          </div>
+        )}
       </div>
     )
   }

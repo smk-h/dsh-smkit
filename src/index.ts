@@ -348,6 +348,18 @@ export {
   sameServerConfig,
   wsConfigPath,
 } from './host/features/mcp/workspace/config.js'
+export { DEVICE_INFO_TOOL, defaultDeviceOf, parseDeviceInventory } from './host/features/mcp/devices/parse.js'
+export { collectProviders, textOfResult } from './host/features/mcp/api/devices.js'
+export type { DeviceProvider } from './host/features/mcp/api/devices.js'
+export type { ParsedInventory } from './host/features/mcp/devices/parse.js'
+export type {
+  DeviceAdbView,
+  DeviceProviderView,
+  DeviceSerialView,
+  DeviceSshView,
+  DeviceView,
+  DevicesResponse,
+} from './shared/mcp/devices.js'
 
 export type {
   AgentLike,

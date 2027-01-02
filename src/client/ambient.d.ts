@@ -245,5 +245,13 @@ declare namespace JSX {
      * not a word in a sentence, and mark-up is what says so to a reader, a
      * screen reader and a copy-paste alike. */
     code: CommonProps
+    /* The device view's card is an `<article>` — one device, self-contained —
+     * and its unfolded fields a `<dl>`: term/value pairs are what that list
+     * is, and the semantics come with the tags. The stylesheet resets the
+     * host's own `dl`/`dt`/`dd` defaults (see mcp-debug/style/devices.css). */
+    article: CommonProps
+    dl: CommonProps
+    dt: CommonProps
+    dd: CommonProps
   }
 }

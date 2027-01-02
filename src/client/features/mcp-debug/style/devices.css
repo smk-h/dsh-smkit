@@ -1,0 +1,581 @@
+/*
+ * The devices view: the page body that stands in for the three columns while
+ * the header's switch is on Devices — device cards grouped by scope, scrolling
+ * as one block.
+ *
+ * The structure and the numbers are the design's mockup (LV040), drawn inside
+ * the real dsh 0.4.0 page, so the shipped view and the picture that was
+ * approved agree. Three things that mockup run taught, and why they are here:
+ *
+ * - `--dsw-font-mono` is an empty string on that host, so `var(--dsw-font-mono,
+ *   …)` never falls through to its second argument. The mono stack is spelled
+ *   out as this sheet's own property instead.
+ * - The host gives `dl` / `dt` / `dd` a default margin and font size; the
+ *   detail dialog resets them, or its labels wrap and the grid folds.
+ * - A grid stretches every card in a row to one height, so `align-items: start`
+ *   is what lets a card carrying a verbatim block stand taller without pulling
+ *   its neighbours along. For the same reason a card never unfolds its fields:
+ *   the detail dialog opens over the board instead (`.smkit-mcpdebug-devices-dialog`).
+ *
+ * Every colour is a host token: the view follows the theme, including the dark
+ * half. A channel that is off is dimmed rather than hidden — the reader needs to
+ * see that the slot exists.
+ */
+
+.smkit-mcpdebug-devices {
+  --smkit-mcpdebug-devices-mono: ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0 24px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* A line about the read itself: still in flight, or failed — in which case what
+ * follows is the previous answer, and the second run says so. */
+.smkit-mcpdebug-devices-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.smkit-mcpdebug-devices-notice[data-smkit-kind='error'] {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.smkit-mcpdebug-devices-notice > svg {
+  flex: 0 0 auto;
+}
+
+.smkit-mcpdebug-devices-notice-more {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* Nothing in the current scope provides devices: what the reader can do about
+ * it is the second line (and the third, naming the servers that are merely
+ * not connected). */
+.smkit-mcpdebug-devices-empty {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--dsw-alias-border-l3);
+  border-radius: 8px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.smkit-mcpdebug-devices-empty-note {
+  margin: 8px 2px 0;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* One scope: the global tier, or one workspace. A scope with a single server
+ * names it in the heading (the common case, and the mockup's); with several,
+ * each gets its own provider line below the heading. */
+.smkit-mcpdebug-devices-group {
+  margin-top: 12px;
+}
+
+.smkit-mcpdebug-devices-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 2px 8px;
+}
+
+.smkit-mcpdebug-devices-group-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.smkit-mcpdebug-devices-group-count {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+}
+
+.smkit-mcpdebug-devices-provider + .smkit-mcpdebug-devices-provider {
+  margin-top: 12px;
+}
+
+.smkit-mcpdebug-devices-provider-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 2px 8px;
+}
+
+.smkit-mcpdebug-devices-provider-meta {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+}
+
+/* The server's connection dot: the same traffic light the server rail paints
+ * (`servers.css`), read off the `/servers` poll rather than off this read — so a
+ * provider that is reconnecting shows its last answer under a spinning dot. */
+.smkit-mcpdebug-devices-provider-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.smkit-mcpdebug-devices-provider-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--smkit-mcpdebug-devices-mono);
+}
+
+.smkit-mcpdebug-devices-provider-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-tertiary);
+}
+
+.smkit-mcpdebug-devices-provider-dot[data-smkit-status='connected'] {
+  background: var(--dsw-alias-state-success-primary);
+}
+
+.smkit-mcpdebug-devices-provider-dot[data-smkit-status='connecting'],
+.smkit-mcpdebug-devices-provider-dot[data-smkit-status='reconnecting'],
+.smkit-mcpdebug-devices-provider-dot[data-smkit-status='authorizing'] {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.smkit-mcpdebug-devices-provider-dot[data-smkit-status='needs-auth'],
+.smkit-mcpdebug-devices-provider-dot[data-smkit-status='configured'] {
+  background: var(--dsw-alias-label-secondary);
+}
+
+.smkit-mcpdebug-devices-provider-dot[data-smkit-status='error'],
+.smkit-mcpdebug-devices-provider-dot[data-smkit-status='conflict'] {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.smkit-mcpdebug-devices-provider-dot[data-smkit-spin='true'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  background: transparent;
+}
+
+.smkit-mcpdebug-devices-provider-dot[data-smkit-spin='true'] > svg {
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.smkit-mcpdebug-devices-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+/* A provider with nothing to card: no device configured, its answer not
+ * understood, or the call itself failed — the last one in the error colour. */
+.smkit-mcpdebug-devices-group-empty {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--dsw-alias-border-l3);
+  border-radius: 8px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.smkit-mcpdebug-devices-group-empty[data-smkit-state='error'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* An answer kept verbatim, folded until asked for. */
+.smkit-mcpdebug-devices-raw {
+  margin: 8px 0 0;
+}
+
+.smkit-mcpdebug-devices-raw > summary {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.smkit-mcpdebug-devices-raw > pre {
+  max-height: 320px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--dsw-alias-interactive-bg-hover-solid);
+  font-family: var(--smkit-mcpdebug-devices-mono);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* One device card. */
+.smkit-mcpdebug-devices-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px 12px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.smkit-mcpdebug-devices-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.smkit-mcpdebug-devices-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--smkit-mcpdebug-devices-mono);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.smkit-mcpdebug-devices-card-badge {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent);
+  color: var(--dsw-alias-state-business-primary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* The copy button, and the word that takes its place for two seconds after a
+ * press: the button is the icon alone, so the answer is the text alone. */
+.smkit-mcpdebug-devices-card-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.smkit-mcpdebug-devices-card-copy:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.smkit-mcpdebug-devices-card-copy:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+.smkit-mcpdebug-devices-card-copy-note {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+}
+
+.smkit-mcpdebug-devices-channels {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.smkit-mcpdebug-devices-channel {
+  display: grid;
+  grid-template-columns: 10px 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.smkit-mcpdebug-devices-channel-dot {
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-primary);
+}
+
+.smkit-mcpdebug-devices-channel[data-smkit-enabled='false'] .smkit-mcpdebug-devices-channel-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--dsw-alias-label-tertiary);
+}
+
+.smkit-mcpdebug-devices-channel-label {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.smkit-mcpdebug-devices-channel-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--smkit-mcpdebug-devices-mono);
+}
+
+.smkit-mcpdebug-devices-channel-note {
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.smkit-mcpdebug-devices-channel[data-smkit-enabled='false'] .smkit-mcpdebug-devices-channel-value {
+  font-family: inherit;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.smkit-mcpdebug-devices-card-raw-note {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-state-warn-primary);
+}
+
+/* The device detail dialog (`DeviceDialog`), over the platform's dialog frame
+ * (`.smkit-ui-dialog-overlay` + `.smkit-ui-dialog`). Wider than the
+ * confirmation's 360px because it carries term/value lists, and capped to the
+ * viewport with its own scroll: a device with two key providers is twenty rows. */
+.smkit-mcpdebug-devices-dialog {
+  max-width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.smkit-mcpdebug-devices-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.smkit-mcpdebug-devices-dialog-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--smkit-mcpdebug-devices-mono);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.smkit-mcpdebug-devices-dialog-close {
+  flex: none;
+  border: 0;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.smkit-mcpdebug-devices-dialog-close:hover {
+  background: var(--dsw-alias-interactive-bg-hover-solid);
+  color: var(--dsw-alias-label-primary);
+}
+
+.smkit-mcpdebug-devices-dialog .smkit-mcpdebug-devices-channels {
+  margin-top: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.smkit-mcpdebug-devices-dialog-raw {
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.smkit-mcpdebug-devices-dialog-raw > pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--dsw-alias-interactive-bg-hover-solid);
+  font-family: var(--smkit-mcpdebug-devices-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.smkit-mcpdebug-devices-dialog-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.smkit-mcpdebug-devices-dialog-section-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* One term/value list. The term column is wide enough for the longest label
+ * the dictionaries carry, and a term still wraps rather than running into its
+ * value — the host gives `dt`/`dd` their own margins and sizes, so both are
+ * set here, not inherited. The column width is a property because a nested
+ * group has to take the same column minus its own indent (see below). */
+.smkit-mcpdebug-devices-dialog-rows {
+  --smkit-mcpdebug-devices-dialog-term: 150px;
+  display: grid;
+  grid-template-columns: var(--smkit-mcpdebug-devices-dialog-term) minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.smkit-mcpdebug-devices-dialog-term {
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.smkit-mcpdebug-devices-dialog-value {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.smkit-mcpdebug-devices-dialog-value-mono {
+  font-family: var(--smkit-mcpdebug-devices-mono);
+}
+
+.smkit-mcpdebug-devices-dialog-value-muted {
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* A settings group nested under a channel (a key provider): indented one step
+ * with a hairline, so it reads as belonging to the channel above. Its rows sit
+ * on the same value column as the channel's own: the indent is taken out of
+ * the term column, not added in front of the whole grid. */
+.smkit-mcpdebug-devices-dialog-nested {
+  --smkit-mcpdebug-devices-dialog-indent: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0 12px;
+  padding-left: 10px;
+  border-left: 2px solid var(--dsw-alias-border-l2);
+}
+
+.smkit-mcpdebug-devices-dialog-nested > .smkit-mcpdebug-devices-dialog-rows {
+  grid-template-columns: calc(
+      var(--smkit-mcpdebug-devices-dialog-term) - var(--smkit-mcpdebug-devices-dialog-indent)
+    )
+    minmax(0, 1fr);
+}
+
+.smkit-mcpdebug-devices-dialog-nested-title {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.smkit-mcpdebug-devices-dialog-foot {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.smkit-mcpdebug-devices-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 7px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.smkit-mcpdebug-devices-card-from {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.smkit-mcpdebug-devices-card-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.smkit-mcpdebug-devices-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.smkit-mcpdebug-devices-card-action:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.smkit-mcpdebug-devices-card-action:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+@media (max-width: 900px) {
+  /* The same narrow-window break the page shell takes: one card per row once
+   * the column cannot hold two. */
+  .smkit-mcpdebug-devices-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}

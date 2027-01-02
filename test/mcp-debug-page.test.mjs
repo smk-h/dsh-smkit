@@ -156,6 +156,9 @@ function mount(handler, options = {}) {
   if (options.noCache !== true) {
     storage.set('smkit.mcp-debug.enabled', options.debugPage === false ? 'false' : 'true')
   }
+  // The view the page last left off on is a preference too (`smkit.mcp-debug.view`);
+  // a case that starts on the devices view seeds it, every other starts on Debug.
+  if (options.view !== undefined) storage.set('smkit.mcp-debug.view', options.view)
   const registrations = []
   const effects = []
   const calls = []
@@ -919,4 +922,366 @@ it('takes both seats away when the settings switch is turned off, and puts them 
   await settle()
   assert.deepEqual(seats(), { main: 1, rail: 1 }, 'turning it back on restores both')
   assert.equal(app.storage.get('smkit.mcp-debug.enabled'), 'true')
+})
+
+/* ---------------------------------------------------------- the devices view */
+
+/** The same server, listing the toolkit's inventory tool. */
+const TOOLKIT_SERVER = {
+  servers: [
+    {
+      ...ONE_SERVER.servers[0],
+      toolCount: 1,
+      tools: [{ name: 'device_info_tool', publicName: 'mcp__stub__device_info_tool', description: 'Devices', parameters: { properties: {} } }],
+    },
+  ],
+}
+
+/** One aggregated `/devices` answer: a healthy provider, an empty one, a failing one. */
+const DEVICE_PROVIDERS = {
+  providers: [
+    {
+      id: 'srv-1',
+      name: 'stub',
+      scope: '',
+      state: 'ok',
+      durationMs: 7,
+      devices: [
+        {
+          name: 'board-a',
+          isDefault: true,
+          ssh: { enabled: true, host: '192.168.16.109', port: 22, username: 'root', hasPassword: true, keyProvider: { mode: 'file', keyFilePath: 'k.txt' } },
+          serial: { enabled: true, port: 'COM4', baudRate: 115200, lineEnding: '\r\n', loginUsername: 'root', hasPassword: false },
+          adb: { bound: true, serialNo: '43b1e5fe' },
+        },
+        {
+          name: 'board-b',
+          isDefault: false,
+          ssh: { enabled: false, host: 'none', hasPassword: false },
+          serial: { enabled: false },
+          adb: { bound: false },
+        },
+      ],
+    },
+    { id: 'ws-beta', name: 'plain', scope: '/proj/beta', state: 'empty', durationMs: 3, devices: [] },
+    { id: 'ws-alpha', name: 'broken', scope: '/proj/alpha', state: 'error', error: 'config.yaml is unreadable', durationMs: 2, devices: [] },
+  ],
+  at: 1,
+}
+
+/**
+ * Render, run only the effects that render registered, and let the requests
+ * settle — one React commit, as far as this harness goes. The effects array
+ * grows with every render; running all of it would re-run a stale commit's
+ * effects, which React never does.
+ */
+async function commit(app) {
+  const before = app.effects.length
+  app.render()
+  for (const effect of app.effects.slice(before)) effect()
+  await settle()
+  await settle()
+}
+
+/** Every node of one class, from a fresh render. */
+function byClass(app, name) {
+  return app.render().nodes.filter((node) => String(node.props?.className ?? '').split(' ').includes(name))
+}
+
+/** The one button whose text is exactly `label`. */
+function buttonOf(app, label) {
+  return app.render().nodes.find((node) => node.type === 'button' && flatten(node).trim() === label)
+}
+
+/** The header's view tabs, by label. */
+function viewTab(app, label) {
+  return app
+    .render()
+    .nodes.find((node) => node.type === 'button' && node.props?.role === 'tab' && flatten(node).trim() === label)
+}
+
+/** A stub answering the devices view's reads and counting them. */
+function devicesStub(overrides = {}) {
+  const counts = { devices: 0, notifications: 0 }
+  let servers = ONE_SERVER
+  let providers = DEVICE_PROVIDERS
+  const handler = async (path) => {
+    if (path === '/devices') {
+      counts.devices += 1
+      return providers === null ? response({}, false, 500) : response(providers)
+    }
+    if (path === '/servers') return response(servers)
+    if (path === '/workspaces') return response(overrides.workspaces ?? { workspaces: [] })
+    if (path.startsWith('/debug/notifications')) {
+      counts.notifications += 1
+      return response({ notifications: [] })
+    }
+    return response({})
+  }
+  return {
+    handler,
+    counts,
+    setServers: (next) => {
+      servers = next
+    },
+    setProviders: (next) => {
+      providers = next
+    },
+  }
+}
+
+/** The three channel lines of one card: its enabled mark and its text. */
+function channelLines(card) {
+  return card.children
+    .filter((node) => node !== null && String(node.props?.className ?? '') === 'smkit-mcpdebug-devices-channels')
+    .flatMap((node) => node.children)
+    .map((line) => ({ enabled: line.props['data-smkit-enabled'], text: flatten(line).replace(/\s+/g, ' ').trim() }))
+}
+
+it('opens on the devices view when that is the remembered view, and reads the providers once', async () => {
+  const stub = devicesStub({ workspaces: FILTER_WORKSPACES })
+  const app = mount(stub.handler, { view: 'devices' })
+  await commit(app)
+  await commit(app)
+  await commit(app)
+  assert.equal(stub.counts.devices, 1, 'one aggregated read, not one per server')
+  assert.equal(stub.counts.notifications, 0, 'the devices view has no server to listen to')
+
+  const { text } = app.render()
+  assert.match(text, /Read-only/, 'the intro says what this view is')
+  assert.doesNotMatch(text, /Echo the text back/, 'the three columns are not drawn')
+  assert.deepEqual(
+    byClass(app, 'smkit-mcpdebug-devices-group-title').map(flatten),
+    ['Global', 'Workspace · beta', 'Workspace · alpha'],
+    "one group per scope, in the answer's order",
+  )
+  const cards = byClass(app, 'smkit-mcpdebug-devices-card')
+  assert.equal(cards.length, 2, 'a card per device; the empty and failing providers draw a notice instead')
+  const [a, b] = cards
+  assert.deepEqual(channelLines(a), [
+    { enabled: 'true', text: 'SSH root@192.168.16.109:22' },
+    { enabled: 'true', text: 'Serial COM4 @ 115200 · CRLF' },
+    { enabled: 'true', text: 'ADB 43b1e5fe' },
+  ])
+  assert.match(flatten(a), /default/, 'the default device wears its badge')
+  assert.match(flatten(a), /From stub · 7 ms/, 'the card names its provider')
+  assert.deepEqual(
+    channelLines(b),
+    [
+      { enabled: 'false', text: 'SSH off' },
+      { enabled: 'false', text: 'Serial off' },
+      { enabled: 'false', text: 'ADB not bound' },
+    ],
+    'an off channel stays on screen, dimmed',
+  )
+  assert.match(text, /This server has no device configured/)
+  assert.match(text, /Could not read it: config\.yaml is unreadable/, 'a failing provider is its own notice, the others whole')
+})
+
+it('opens the full field list in a dialog, says whether a password is set and never its value', async () => {
+  const app = mount(devicesStub().handler, { view: 'devices' })
+  await commit(app)
+  await commit(app)
+  await commit(app)
+  const dialog = () => app.render().nodes.find((node) => node.props?.role === 'dialog')
+  assert.equal(dialog(), undefined, 'no dialog before the click')
+  assert.match(flatten(byClass(app, 'smkit-mcpdebug-devices-card')[0]), /192\.168\.16\.109/, 'the card carries the finding lines')
+  assert.equal(byClass(app, 'smkit-mcpdebug-devices-dialog-term').length, 0, 'the field list is the dialog\'s alone')
+
+  buttonOf(app, 'Details').props.onClick()
+  assert.ok(dialog(), 'the dialog opens')
+  assert.equal(dialog().props['aria-modal'], 'true')
+  assert.equal(dialog().props['aria-label'], 'Full configuration of device board-a')
+  assert.deepEqual(
+    byClass(app, 'smkit-mcpdebug-devices-dialog-section-title').map(flatten),
+    ['SSH', 'Serial', 'ADB'],
+    'one section per channel',
+  )
+  const values = byClass(app, 'smkit-mcpdebug-devices-dialog-value')
+  const terms = byClass(app, 'smkit-mcpdebug-devices-dialog-term')
+  assert.deepEqual(
+    terms.map((term, index) => `${flatten(term).trim()} = ${flatten(values[index]).trim()}`),
+    [
+      'Host = 192.168.16.109',
+      'Port = 22',
+      'User = root',
+      'Password = set, not shown',
+      'mode = file',
+      'keyFilePath = k.txt',
+      'Port = COM4',
+      'Baud rate = 115200',
+      'Line ending = CRLF',
+      'Login = root',
+      'Password = not set',
+      'Serial number = 43b1e5fe',
+    ],
+    'every field the host sent, channel by channel, with the password as a fact and not a value',
+  )
+  assert.equal(byClass(app, 'smkit-mcpdebug-devices-dialog-nested').length, 1, "the key provider is a group of its own under SSH")
+  assert.match(String(values[0].props.className), /-mono$/, 'a host prints in the mono face')
+  assert.doesNotMatch(String(values[3].props.className), /-mono$/, 'a sentence does not')
+  assert.equal(byClass(app, 'smkit-mcpdebug-devices-card').length, 2, 'the board behind the dialog is unchanged')
+
+  app.render().nodes.find((node) => node.type === 'button' && node.props?.['aria-label'] === 'Close').props.onClick()
+  assert.equal(dialog(), undefined, 'the close button closes it')
+  buttonOf(app, 'Details').props.onClick()
+  assert.ok(dialog())
+  app
+    .render()
+    .nodes.find((node) => String(node.props?.className ?? '') === 'smkit-ui-dialog-overlay')
+    .props.onClick()
+  assert.equal(dialog(), undefined, 'and so does the backdrop')
+})
+
+it('answers the copy button with the clipboard\'s verdict', async () => {
+  const app = mount(devicesStub().handler, { view: 'devices' })
+  await commit(app)
+  await commit(app)
+  await commit(app)
+  const copies = () => app.render().nodes.filter((node) => node.props?.['aria-label'] === 'Copy device name')
+  assert.equal(copies().length, 2, 'every card offers to copy its name')
+  copies()[0].props.onClick()
+  await settle()
+  // No clipboard exists in this harness, which is the refusal path.
+  assert.match(app.render().text, /Copy failed/, 'the button gives way to the answer')
+  assert.equal(copies().length, 1, 'on that card only; the icon comes back when the answer is gone')
+})
+
+it('switches views from the header, keeps the scope filter, and reads only on entering or refreshing', async () => {
+  const stub = devicesStub({ workspaces: FILTER_WORKSPACES })
+  const app = mount(stub.handler)
+  await commit(app)
+  assert.equal(viewTab(app, 'Debug').props['aria-selected'], true, 'the page still opens on the columns')
+  assert.equal(stub.counts.devices, 0, 'the columns never read devices')
+
+  const trigger = () =>
+    app.render().nodes.find((node) => node.type === 'button' && node.props?.['aria-label'] === 'View workspace')
+  const option = (label) =>
+    app
+      .render()
+      .nodes.find((node) => node.type === 'button' && node.props?.role === 'option' && flatten(node).trim() === label)
+  trigger().props.onClick()
+  option('beta').props.onClick()
+  await settle()
+  assert.match(flatten(trigger()), /beta/)
+  const ringReads = stub.counts.notifications
+
+  viewTab(app, 'Devices').props.onClick()
+  await commit(app)
+  await commit(app)
+  assert.equal(stub.counts.devices, 1, 'entering the view reads once')
+  assert.equal(app.storage.get('smkit.mcp-debug.view'), 'devices', 'and the choice is remembered')
+  assert.equal(viewTab(app, 'Devices').props['aria-selected'], true)
+  assert.match(flatten(trigger()), /beta/, 'the scope filter survives the switch')
+  assert.deepEqual(
+    byClass(app, 'smkit-mcpdebug-devices-group-title').map(flatten),
+    ['Workspace · beta'],
+    'the aggregated answer is filtered locally to the picked workspace',
+  )
+  assert.equal(stub.counts.notifications, ringReads, 'no notification read while the columns are away')
+
+  trigger().props.onClick()
+  option('All').props.onClick()
+  await commit(app)
+  assert.equal(stub.counts.devices, 1, 'changing the scope costs no request')
+  assert.deepEqual(
+    byClass(app, 'smkit-mcpdebug-devices-group-title').map(flatten),
+    ['Global', 'Workspace · beta', 'Workspace · alpha'],
+  )
+
+  buttonOf(app, 'Refresh').props.onClick()
+  await commit(app)
+  await commit(app)
+  assert.equal(stub.counts.devices, 2, 'the header refresh reads again')
+
+  viewTab(app, 'Debug').props.onClick()
+  await commit(app)
+  assert.equal(app.storage.get('smkit.mcp-debug.view'), 'debug')
+  assert.ok(byClass(app, 'smkit-mcpdebug-servers-row').length > 0, 'the columns are back')
+  assert.equal(byClass(app, 'smkit-mcpdebug-devices').length, 0)
+  buttonOf(app, 'Refresh').props.onClick()
+  await commit(app)
+  assert.equal(stub.counts.devices, 2, 'and the columns do not read devices')
+})
+
+it('returns to the columns with the card\'s server selected', async () => {
+  const app = mount(devicesStub().handler, { view: 'devices' })
+  await commit(app)
+  await commit(app)
+  await commit(app)
+  buttonOf(app, 'Debug this server').props.onClick()
+  await commit(app)
+  assert.equal(app.storage.get('smkit.mcp-debug.view'), 'debug')
+  const selected = byClass(app, 'smkit-mcpdebug-servers-row').find((node) => node.props['data-smkit-active'] === 'true')
+  assert.ok(selected, 'the provider is the selected server')
+  assert.match(flatten(selected), /stub/)
+})
+
+it('reads again when the provider set changes, keeping a reconnecting server\'s last answer', async () => {
+  const stub = devicesStub()
+  stub.setServers(TOOLKIT_SERVER)
+  const app = mount(stub.handler, { view: 'devices' })
+  await commit(app)
+  await commit(app)
+  await commit(app)
+  assert.equal(stub.counts.devices, 1)
+  assert.equal(byClass(app, 'smkit-mcpdebug-devices-card').length, 2)
+
+  // The server drops: the next poll says reconnecting, the provider set shrinks,
+  // and the read that follows no longer mentions it.
+  stub.setServers({ servers: [{ ...TOOLKIT_SERVER.servers[0], status: 'reconnecting' }] })
+  stub.setProviders({ providers: [], at: 2 })
+  await commit(app) // the poll lands
+  await commit(app) // the read it triggered lands
+  await commit(app)
+  assert.equal(stub.counts.devices, 2, 'a changed provider set reads again')
+  assert.equal(byClass(app, 'smkit-mcpdebug-devices-card').length, 2, 'its last answer stays on screen')
+  assert.match(app.render().text, /last read/, 'and says that it is one')
+  const dot = () => byClass(app, 'smkit-mcpdebug-devices-provider-dot')[0]
+  assert.equal(dot().props['data-smkit-status'], 'reconnecting', 'under the status the poll reports')
+  assert.equal(dot().props['data-smkit-spin'], 'true')
+
+  // It is back: the set grows, a fresh read names it, and the kept answer is replaced.
+  stub.setServers(TOOLKIT_SERVER)
+  stub.setProviders(DEVICE_PROVIDERS)
+  await commit(app)
+  await commit(app)
+  await commit(app)
+  assert.equal(stub.counts.devices, 3)
+  assert.doesNotMatch(app.render().text, /last read/)
+  assert.equal(dot().props['data-smkit-status'], 'connected')
+
+  // A poll that changes nothing reads nothing.
+  await commit(app)
+  await commit(app)
+  assert.equal(stub.counts.devices, 3)
+})
+
+it('names the servers that are not connected when nothing provides devices', async () => {
+  const stub = devicesStub({ workspaces: DORMANT_WORKSPACES })
+  stub.setProviders({ providers: [], at: 2 })
+  const app = mount(stub.handler, { view: 'devices' })
+  await commit(app)
+  await commit(app)
+  await commit(app)
+  const { text } = app.render()
+  assert.match(text, /No connected MCP server in the current scope provides device_info_tool\./)
+  assert.match(text, /Not connected: dormant \(Configured\)\./, 'the way in is named')
+  assert.equal(byClass(app, 'smkit-mcpdebug-devices-group').length, 0)
+})
+
+it('reports a failed read and keeps the previous answer under it', async () => {
+  const stub = devicesStub()
+  const app = mount(stub.handler, { view: 'devices' })
+  await commit(app)
+  await commit(app)
+  await commit(app)
+  stub.setProviders(null)
+  buttonOf(app, 'Refresh').props.onClick()
+  await commit(app)
+  await commit(app)
+  const { text } = app.render()
+  assert.match(text, /Could not read devices \(HTTP 500\)/)
+  assert.match(text, /What follows is the previous read\./)
+  assert.equal(byClass(app, 'smkit-mcpdebug-devices-card').length, 2, 'the cards are still there')
 })

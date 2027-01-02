@@ -1,0 +1,101 @@
+/*
+ * The header's view switch: Debug | Devices.
+ *
+ * It is the platform tab strip (`ui/Tabs`) under its compact class family —
+ * plain-text labels that darken on hover and a 2px underline on the active one,
+ * the shape the conversation panel's own pair wears — rather than the settings
+ * pages' strip, whose hairline and 13px rhythm would make the page header two
+ * headers. The strip still scrolls when it cannot fit (the overflow arrows are
+ * seated and painted here the same way `platform/style/tabs.css` does it), so
+ * nothing about the component's behaviour is given up by restyling it.
+ *
+ * Two labels never overflow a header this wide; the arrows are here so that
+ * the family is complete, not because a reader is expected to need them.
+ */
+
+.smkit-mcpdebug-view-tabs {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-left: 6px;
+}
+
+/* The row clips instead of wrapping, and carries room for a focused tab's
+ * outline inside that clip (see the platform strip for the arithmetic). */
+.smkit-mcpdebug-view-tabs-row {
+  display: inline-flex;
+  flex: 1 1 auto;
+  gap: 12px;
+  min-width: 0;
+  padding: 4px;
+  margin: -4px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.smkit-mcpdebug-view-tabs-row::-webkit-scrollbar {
+  display: none;
+}
+
+.smkit-mcpdebug-view-tab {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 3px 1px 5px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.smkit-mcpdebug-view-tab:hover,
+.smkit-mcpdebug-view-tab[data-smkit-active='true'] {
+  color: var(--dsw-alias-label-primary);
+}
+
+.smkit-mcpdebug-view-tab[data-smkit-active='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--dsw-alias-label-primary);
+}
+
+.smkit-mcpdebug-view-tab:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+/* The two overflow buttons: seated only while the row overflows, dimmed in a
+ * direction that is used up — both facts off `data-smkit-tabs-scroll`, which
+ * `ui/tabs-scroll` publishes on the root. */
+.smkit-mcpdebug-view-tabs-arrow {
+  display: none;
+  flex: 0 0 auto;
+  border: 0;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.smkit-mcpdebug-view-tabs-arrow:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.smkit-mcpdebug-view-tabs[data-smkit-tabs-scroll] .smkit-mcpdebug-view-tabs-arrow {
+  display: inline-flex;
+}
+
+.smkit-mcpdebug-view-tabs[data-smkit-tabs-scroll]:not([data-smkit-tabs-scroll~='start']) .smkit-mcpdebug-view-tabs-arrow[data-smkit-tabs-arrow='start'],
+.smkit-mcpdebug-view-tabs[data-smkit-tabs-scroll]:not([data-smkit-tabs-scroll~='end']) .smkit-mcpdebug-view-tabs-arrow[data-smkit-tabs-arrow='end'] {
+  opacity: 0.35;
+  pointer-events: none;
+}
